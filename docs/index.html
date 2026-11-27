@@ -216,6 +216,11 @@ input.codein { font: 700 1.6rem var(--display); letter-spacing: .2em; text-trans
 .rpsteps span.done { color: var(--fg); }
 .rpsteps span.on { background: var(--pc); color: var(--pi); }
 .linkbtn { border: 0; background: none; color: var(--pc); font-weight: 600; font-size: .88rem; padding: 2px 4px; justify-self: center; }
+.bignum { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 32; }
+.bignum span { display: block; font: 700 min(46vw, 36vh)/1 var(--display); font-variant-numeric: tabular-nums; color: var(--pc); -webkit-text-stroke: 10px var(--surface); paint-order: stroke fill; filter: drop-shadow(0 8px 0 color-mix(in srgb, var(--pc) 35%, transparent)); will-change: transform; }
+.c.landed { z-index: 1; overflow: visible; animation: landed .45s ease-in-out 6 alternate; }
+@keyframes landed { from { box-shadow: inset 0 0 0 3px var(--pc); transform: scale(1); } to { box-shadow: inset 0 0 0 3px var(--pc), 0 0 22px 6px var(--pc); transform: scale(1.07); } }
+.c.blank { color: var(--muted); }
 .toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-weight: 600; font-size: .9rem; z-index: 40; max-width: calc(100% - 32px); text-align: center; }
 
 /* ---------- celebrations (as in Henry Fivedice) ---------- */
@@ -265,6 +270,7 @@ input.codein { font: 700 1.6rem var(--display); letter-spacing: .2em; text-trans
 }
 @media (prefers-reduced-motion: reduce) {
   .hypeglow, .c.hot, .roller.rolling .rdie, .d.spin svg, .shout.sad b i, .crown.bounce, .c.pop { animation: none; }
+  .c.landed { animation: none; box-shadow: inset 0 0 0 3px var(--pc); }
   .shout b, .shout span { animation: fade 1.8s forwards; }
   @keyframes fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 }
@@ -306,7 +312,8 @@ const LOWER = [
   { id: 'chance', label: 'Chance',         short: 'Chance',      type: 'sum',   hint: 'Total of all dice' },
 ];
 const CATS = [...UPPER, ...LOWER];
-const byId = Object.fromEntries(CATS.map(c => [c.id, c]));
+const WB = { id: 'wb', label: 'Wowzer bonus', short: 'Wowzer bonus', type: 'bonus' };
+const byId = Object.fromEntries([...CATS, WB].map(c => [c.id, c]));
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ME_KEY = 'fivedice-duo-me';
 
@@ -351,7 +358,13 @@ function totals(p) {
   return { up, par, upFilled, bonus, low, grand: up + bonus + low + p.wb * 100 };
 }
 const filled = p => CATS.filter(c => p.scores[c.id] != null).length;
-const finishedS = s => s.players.every(p => filled(p) === CATS.length);
+// 13 turns each. Games started after the Wowzer-bonus change (wbTurns) count each Wowzer bonus as a turn,
+// so a box can end up blank. Older games keep the old rule, where the bonus came on top of another box.
+const usedS = (s, p) => filled(p) + (s.wbTurns ? p.wb : 0);
+const used = p => usedS(state, p);
+const finishedS = s => s.players.every(p => usedS(s, p) >= 13);
+const canBonus = (p, d) => state.wbTurns && isWowzer(d) && p.scores.wowzer === 50;
+const points = (cid, d, p) => cid === 'wb' ? 100 : scoreFor(byId[cid], d, p);
 const finished = () => finishedS(state);
 function leadersS(s) { const T = s.players.map(totals), m = Math.max(...T.map(t => t.grand)); return m > 0 ? T.map((t, i) => t.grand === m ? i : -1).filter(i => i >= 0) : []; }
 const leaders = () => leadersS(state);
@@ -366,7 +379,7 @@ function freshGame(s, match) {
   s.match = match;
   s.turn = match.first == null ? 0 : (match.first + match.played) % 2;
   s.roll = newRoll((s.roll?.id || 0) + 1, s.roll?.dice);
-  s.winners = []; s.last = null; s.lastTurn = null; s.game = (s.game || 0) + 1;
+  s.winners = []; s.last = null; s.lastTurn = null; s.wbTurns = true; s.game = (s.game || 0) + 1;
 }
 // Who goes first: both roll, highest wins, ties roll again. Worked out once and stored, so both phones show the same rolls.
 function makeRolloff() {
@@ -462,13 +475,14 @@ function apply(next, v, prev) {
     if (la.length === 1 && la[0] === L.p && !(lb.length === 1 && lb[0] === L.p)) bounceCrown = L.p;
     render();
     const effects = () => turnEffects(L.p, L.c, L.v, L.wb, before, after);
+    const theirs = L.p !== me.seat;
     const T = next.lastTurn;
     if (T && T.id === L.id) {
       seen(turnKey(T), true);
-      // missed some of their rolls? play the turn back first
-      if (T.p !== me.seat && T.rolls.length && !T.rolls.every(r => liveSeen.has(r.id))) return replay(T, effects);
+      // missed some of their rolls? play the turn back first, then show where the score went
+      if (theirs && T.rolls.length && !T.rolls.every(r => liveSeen.has(r.id))) return replay(T, effects, () => flyScore(L.p, L.c, L.v));
     }
-    effects();
+    if (theirs) flyScore(L.p, L.c, L.v, effects); else effects();
   }
 }
 
@@ -479,13 +493,41 @@ function turnEffects(pi, cid, v, wb, before, after) {
     const w = leaders().map(i => state.players[i]);
     party(3, w[0] || p, w.length > 1 ? 'It’s a tie!' : `${w[0].name} wins!`, '', ['🏆', '👑', '🎉']);
     setTimeout(showResults, calm ? 400 : 2300);
-  } else if (wb) party(3, p, 'Wowzer again!', '+100 bonus', ['🤯', '🎲', '✨', '💯']);
+  } else if (wb || cid === 'wb') party(3, p, 'Wowzer again!', '+100 bonus', ['🤯', '🎲', '✨', '💯']);
   else cheer(p, byId[cid], v, before, after);
 }
 const turnKey = T => `turn-${me.code}-${T.g}-${T.id}`;
 
+// The number appears huge in the middle of the screen, then shrinks into its box, which glows for a few seconds.
+let landed = null, landTimer = null;
+function glowCell(key) {
+  clearTimeout(landTimer); landed = key; render();
+  landTimer = setTimeout(() => { landed = null; document.querySelectorAll('.c.landed').forEach(el => el.classList.remove('landed')); }, 2800);
+}
+function flyScore(pi, cid, v, then) {
+  const key = `${pi}:${cid}`, cell = document.querySelector(`[data-cell="${key}"]`), p = state.players[pi];
+  if (!cell || calm || document.hidden) { glowCell(key); then && then(); return; }
+  cell.scrollIntoView({ block: 'nearest' });
+  const wrap = document.createElement('div');
+  wrap.className = 'bignum'; wrap.style.cssText = pv(p);
+  wrap.innerHTML = `<span>${cid === 'wb' ? '+100' : v}</span>`;
+  document.body.append(wrap);
+  const num = wrap.firstChild, a = num.getBoundingClientRect(), b = cell.getBoundingClientRect();
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
+  const k = Math.min(1, (b.height * .75) / a.height), end = `translate(${dx}px, ${dy}px) scale(${k})`;
+  sfx.whoosh();
+  const anim = num.animate([
+    { transform: 'scale(.2) rotate(-10deg)', opacity: 0 },
+    { transform: 'scale(1.08) rotate(2deg)', opacity: 1, offset: .2 },
+    { transform: 'scale(1)', opacity: 1, offset: .5 },
+    { transform: end, opacity: 1, offset: .9 },
+    { transform: end, opacity: 0 },
+  ], { duration: 1800, easing: 'cubic-bezier(.45, 0, .25, 1)', fill: 'forwards' });
+  anim.onfinish = () => { wrap.remove(); glowCell(key); then && then(); };
+}
+
 /* ---------- replay: their turn, roll by roll ---------- */
-function replay(T, then) {
+function replay(T, then, after) {
   const p = state.players[T.p], c = byId[T.c], rolls = T.rolls, timers = [];
   let over = false;
   openSheet(`<div><h2>${esc(p.name)}’s turn</h2><p id="rp-msg">Here’s how it went…</p></div>
@@ -524,7 +566,7 @@ function replay(T, then) {
     });
   };
   skip.onclick = finish;
-  done.onclick = () => { timers.forEach(t => clearTimeout(t)); closeSheet(); };
+  done.onclick = () => { timers.forEach(t => clearTimeout(t)); closeSheet(); after && after(); };
   wait(600, () => step(0));
 }
 function replayLast() {
@@ -536,15 +578,16 @@ function replayOnOpen() {
   if (!T || T.p === me.seat || T.g !== state.game || !T.rolls?.length || seen(turnKey(T))) return false;
   seen(turnKey(T), true);
   const p = state.players[T.p], was = structuredClone(p);
-  delete was.scores[T.c]; if (T.wb) was.wb--;
-  replay(T, () => turnEffects(T.p, T.c, T.v, T.wb, totals(was), totals(p)));
+  if (T.c === 'wb') was.wb--; else delete was.scores[T.c];
+  if (T.wb) was.wb--;
+  replay(T, () => turnEffects(T.p, T.c, T.v, T.wb, totals(was), totals(p)), () => flyScore(T.p, T.c, T.v));
   return true;
 }
 
 /* ---------- render ---------- */
 const myTurn = () => !!state && !!me && state.joined[1] && !finished() && state.turn === me.seat;
 const other = () => state && me ? state.players[1 - me.seat] : null;
-let hypeKey = '', hypePhrase = '';
+let hypeKey = '', hypePhrase = '', wbShown = null;
 function render() {
   const app = document.getElementById('app'), board = document.getElementById('board'), tray = document.getElementById('tray'), lobby = document.getElementById('lobby');
   const inGame = !!(me && state);
@@ -563,23 +606,28 @@ function render() {
   const cell = (i, c) => {
     const s = P[i].scores[c.id], pick = mine && i === me.seat && s == null;
     const pop = lastCell === `${i}:${c.id}` ? 'pop' : '', hot = hype && hype.i === i && hype.c.id === c.id ? 'hot' : '';
-    if (s != null) return `<div class="c ${isCur(i) ? 'cur' : ''} ${s === 0 ? 'zero' : ''} ${pop}" style="${pv(P[i])}">${s}</div>`;
-    if (!pick) return `<div class="c ${isCur(i) ? 'cur' : ''} ${hot}" style="${pv(P[i])}">${hot ? '🤞' : ''}</div>`;
+    const at = `data-cell="${i}:${c.id}"`, land = landed === `${i}:${c.id}` ? 'landed' : '';
+    if (s != null) return `<div class="c ${isCur(i) ? 'cur' : ''} ${s === 0 ? 'zero' : ''} ${pop} ${land}" style="${pv(P[i])}" ${at}>${s}</div>`;
+    if (!pick) return `<div class="c ${isCur(i) ? 'cur' : ''} ${hot} ${done ? 'blank' : ''}" style="${pv(P[i])}" ${at}>${hot ? '🤞' : done ? '–' : ''}</div>`;
     const v = scoreFor(c, state.roll.dice, P[i]);
-    return `<button class="c cur pick ${v ? '' : 'nil'} ${selected === c.id ? 'sel' : ''} ${hot}" style="${pv(P[i])}" data-c="${c.id}" aria-label="${c.label}: ${v}">${v}</button>`;
+    return `<button class="c cur pick ${v ? '' : 'nil'} ${selected === c.id ? 'sel' : ''} ${hot}" style="${pv(P[i])}" data-c="${c.id}" ${at} aria-label="${c.label}: ${v}">${v}</button>`;
   };
   const lab = (title, hint, icon = '', extra = '') => `<div class="lab ${extra}">${icon}<span>${title}${hint ? `<i>${hint}</i>` : ''}</span></div>`;
   let h = `<div class="lab head"></div>` + P.map((p, i) => {
     const waiting = i === 1 && !state.joined[1];
     const pips = bo > 1 ? `<span class="pips">${Array.from({ length: ms.need }, (_, k) => `<i class="${k < ms.w[i] ? 'on' : ''}"></i>`).join('')}</span>` : '';
-    return `<div class="head"><div class="pn ${isCur(i) ? 'cur' : ''} ${waiting ? 'waiting' : ''}" style="${pv(p)}"><span class="nm">${esc(waiting ? 'Waiting…' : p.name)}${me.seat === i ? ' (you)' : ''}</span><span class="tl">${lead.includes(i) ? CROWN(bounceCrown === i ? 'bounce' : '') : ''}${T[i].grand}</span>${pips || `<small>${isCur(i) ? '★ turn' : filled(p) + '/13'}</small>`}</div></div>`;
+    return `<div class="head"><div class="pn ${isCur(i) ? 'cur' : ''} ${waiting ? 'waiting' : ''}" style="${pv(p)}"><span class="nm">${esc(waiting ? 'Waiting…' : p.name)}${me.seat === i ? ' (you)' : ''}</span><span class="tl">${lead.includes(i) ? CROWN(bounceCrown === i ? 'bounce' : '') : ''}${T[i].grand}</span>${pips || `<small>${isCur(i) ? '★ turn' : used(p) + '/13'}</small>`}</div></div>`;
   }).join('');
   for (const c of UPPER) h += lab(c.label, '', die(c.face)) + P.map((_, i) => cell(i, c)).join('');
   h += lab('Upper total', 'Par is 3 of each', '', 'tot') + T.map((t, i) => { const d = t.up - t.par; return `<div class="c sum ${isCur(i) ? 'cur' : ''}" style="${pv(P[i])}">${t.up}${t.par ? `<small class="${d >= 0 ? 'ahead' : ''}">${d >= 0 ? '+' : '−'}${Math.abs(d)} par</small>` : ''}</div>`; }).join('');
   h += lab('Bonus', '35 for 63+', '', 'tot brk') + T.map((t, i) => `<div class="c sum brk ${isCur(i) ? 'cur' : ''}" style="${pv(P[i])}">${t.bonus ? '<span class="earned">35</span>' : t.upFilled ? '0' : `<small>needs ${63 - t.up}</small>`}</div>`).join('');
   for (const c of LOWER) h += lab(c.id === 'wowzer' ? 'Wowzer<span class="wowtag">50</span>' : c.short, c.hint) + P.map((_, i) => cell(i, c)).join('');
-  h += lab('Wowzer bonus', '+100 each', '', 'last tot') + P.map((p, i) => `<div class="c sum last ${isCur(i) ? 'cur' : ''}" style="${pv(p)}">${p.wb ? `<span class="earned">${p.wb * 100}</span>` : ''}</div>`).join('');
+  h += lab('Wowzer bonus', 'Another Wowzer: 100', '', 'last tot') + P.map((p, i) => mine && i === me.seat && canBonus(p, state.roll.dice)
+    ? `<button class="c cur pick last ${selected === 'wb' ? 'sel' : ''} ${lastCell === i + ':wb' ? 'pop' : ''}" style="${pv(p)}" data-c="wb" data-cell="${i}:wb" aria-label="Wowzer bonus: 100">100</button>`
+    : `<div class="c sum last ${isCur(i) ? 'cur' : ''} ${lastCell === i + ':wb' ? 'pop' : ''} ${landed === i + ':wb' ? 'landed' : ''}" style="${pv(p)}" data-cell="${i}:wb">${p.wb ? `<span class="earned">${p.wb * 100}</span>` : ''}</div>`).join('');
   board.innerHTML = h;
+  // a bonus Wowzer is on offer: make sure its row is visible (once per roll, so it doesn't fight your scrolling)
+  if (mine && canBonus(P[me.seat], state.roll.dice) && wbShown !== state.roll.id) { wbShown = state.roll.id; board.querySelector('[data-c="wb"]')?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' }); }
   lastCell = null; bounceCrown = -1;
   renderTray();
 }
@@ -611,7 +659,7 @@ function renderTray() {
     if (r.n === 0 && T && T.p !== me.seat && T.g === state.game && T.rolls?.length) rewatch = `<button class="linkbtn" id="rewatch">▶ Watch ${esc(P[T.p].name)}’s turn again</button>`;
     msg = r.n === 0 ? `Your turn! <small>Roll the dice</small>` : r.n < 3 ? `Roll ${r.n} of 3 <small>· tap dice to hold, or pick a box</small>` : `Last roll <small>· pick a box to score</small>`;
     if (selected) {
-      const v = scoreFor(byId[selected], r.dice, P[me.seat]);
+      const v = points(selected, r.dice, P[me.seat]);
       buttons = `${r.n < 3 ? `<button class="btn big" id="roll">Roll again</button>` : ''}<button class="btn primary big" id="score">${v ? `Score ${v}` : 'Scratch'} · ${byId[selected].short || byId[selected].label}</button>`;
     } else buttons = `<button class="btn primary big" id="roll" ${r.n >= 3 ? 'disabled' : ''}>${r.n === 0 ? 'Roll' : r.n < 3 ? `Roll again (${3 - r.n} left)` : 'Pick a box'}</button>`;
   } else {
@@ -627,7 +675,7 @@ function renderTray() {
 function paintStatus() {
   const el = document.getElementById('status');
   if (!me || !state) { el.innerHTML = ''; return; }
-  const ms = matchStatus(), bo = state.match.bestOf, round = Math.min(13, Math.min(...state.players.map(filled)) + 1);
+  const ms = matchStatus(), bo = state.match.bestOf, round = Math.min(13, Math.min(...state.players.map(used)) + 1);
   el.innerHTML = `<span class="live ${live ? 'on' : ''}" title="${live ? 'Live' : 'Reconnecting'}"></span>${bo > 1 ? `Best of ${bo} · game ${ms.game}<br>` : ''}${finished() ? 'Game over' : `Turn ${round} of 13`}`;
 }
 
@@ -651,9 +699,10 @@ function scoreIt() {
   const cid = selected, pi = me.seat, c = byId[cid];
   selected = null;
   commit(s => {
-    const p = s.players[pi], d = s.roll.dice, v = scoreFor(c, d, p);
-    const bonus = isWowzer(d) && p.scores.wowzer === 50;
-    p.scores[cid] = v; if (bonus) p.wb++;
+    const p = s.players[pi], d = s.roll.dice, v = points(cid, d, p);
+    const bonus = cid !== 'wb' && !s.wbTurns && isWowzer(d) && p.scores.wowzer === 50; // old rule, old games only
+    if (cid === 'wb') p.wb++; else p.scores[cid] = v;
+    if (bonus) p.wb++;
     s.last = { p: pi, c: cid, v, wb: bonus, id: (s.last?.id || 0) + 1 };
     s.lastTurn = { p: pi, c: cid, v, wb: bonus, id: s.last.id, g: s.game, rolls: s.roll.log || [] };
     s.roll = newRoll(s.roll.id + 1, d);
@@ -664,7 +713,7 @@ function scoreIt() {
       s.match.played++;
     } else s.turn = 1 - pi;
   }, s => {
-    const name = s.players[pi].name, v = s.players[pi].scores[cid];
+    const name = s.players[pi].name, v = cid === 'wb' ? 100 : s.players[pi].scores[cid];
     if (finishedS(s)) {
       const T = s.players.map(totals), w = s.winners;
       return { seat: 1 - pi, title: 'Game over', body: `${w.length > 1 ? 'It’s a tie' : w[0] + ' wins'}, ${T[0].grand}–${T[1].grand}.` };
@@ -1047,7 +1096,7 @@ function hypeCheck() {
   if (!state.joined[1] || finished()) return null;
   const P = state.players, i = state.turn, p = P[i];
   const open = CATS.filter(c => p.scores[c.id] == null);
-  if (open.length !== 1) return null;
+  if (open.length !== 1 || 13 - used(p) !== 1) return null;
   const c = open[0], T = P.map(totals), me_ = T[i], best = T[1 - i].grand;
   if (me_.grand >= best) return null;
   const vals = c.type === 'face' ? [1, 2, 3, 4, 5].map(k => k * c.face) : c.type === 'sum' ? Array.from({ length: 26 }, (_, k) => k + 5) : [c.val];
@@ -1141,6 +1190,7 @@ const sfx = {
     const cb = filt('bandpass', 1800, .9); cb.connect(master);
     for (let i = 0; i < (big ? 60 : 30); i++) { const s = t + rnd(.05, dur - .3), cg = ac.createGain(); env(cg, s, rnd(.15, .35), .002, 0, .06); noise(s, .08).connect(cg); cg.connect(cb); }
   },
+  whoosh() { if (!audio()) return; const t = ac.currentTime, bp = filt('bandpass', 500, 1.4), g = ac.createGain(); bp.frequency.setValueAtTime(400, t + .75); bp.frequency.exponentialRampToValueAtTime(2400, t + 1.6); env(g, t + .75, .35, .3, .2, .4); noise(t + .75, 1).connect(bp); bp.connect(g); g.connect(master); },
   rattle() { if (!audio()) return; const t = ac.currentTime, bp = filt('bandpass', 2600, 1.5); bp.connect(master); for (let i = 0; i < 9; i++) { const s = t + i * .06 + rnd(0, .03), g = ac.createGain(); env(g, s, rnd(.2, .45), .001, 0, .035); noise(s, .05).connect(g); g.connect(bp); } },
   drumroll() { if (!audio()) return; const t = ac.currentTime, bp = filt('bandpass', 1500, .7); bp.connect(master); for (let i = 0; i < 44; i++) { const s = t + i * .038, g = ac.createGain(); env(g, s, .04 + .3 * (i / 44), .002, 0, .05); noise(s, .07).connect(g); g.connect(bp); } const end = t + 44 * .038, cg = ac.createGain(), hp = filt('highpass', 4000); env(cg, end, .35, .005, .05, .9); noise(end, 1).connect(hp); hp.connect(cg); cg.connect(master); },
   raspberry() {
