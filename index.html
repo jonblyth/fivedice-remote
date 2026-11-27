@@ -84,14 +84,17 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--pc); outlin
 
 /* ---------- scorecard ---------- */
 .board {
-  min-height: 0; display: grid; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+  min-height: 0; display: grid; background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
   grid-template-columns: minmax(104px, 1.3fr) repeat(2, minmax(0, 1fr));
-  grid-template-rows: auto repeat(16, minmax(0, 1fr));
+  /* rows never shrink below 28px; on a very short screen the card scrolls instead of the boxes overlapping */
+  grid-template-rows: max-content repeat(16, minmax(28px, 1fr));
   font-variant-numeric: tabular-nums;
 }
 .board > * { border-bottom: 1px solid var(--line); min-height: 0; min-width: 0; }
 .board > .last { border-bottom: 0; }
 .board > .brk { border-bottom: 3px solid var(--line); }
+.board > .head, .board > .lab.head { position: sticky; top: 0; z-index: 2; background: var(--surface); }
 .lab { display: flex; align-items: center; gap: 7px; padding: 0 9px; font-weight: 600; font-size: .88rem; line-height: 1.1; }
 .lab svg { width: 19px; height: 19px; flex: none; }
 .lab i { display: none; font-style: normal; font-size: .7rem; font-weight: 500; color: var(--muted); }
@@ -108,12 +111,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--pc); outlin
 .pips { display: flex; gap: 3px; }
 .pips i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; }
 .pips i.on { background: currentColor; }
-.c { border: 0; border-left: 1px solid var(--line); background: color-mix(in srgb, var(--ps) 45%, var(--surface)); display: grid; place-items: center; font: 600 clamp(.95rem, 2.4vh, 1.4rem)/1 var(--display); padding: 0; position: relative; }
+.c { border: 0; border-left: 1px solid var(--line); background: color-mix(in srgb, var(--ps) 45%, var(--surface)); display: grid; place-items: center; font: 600 clamp(.9rem, 2.3vh, 1.4rem)/1 var(--display); padding: 0; position: relative; overflow: hidden; border-radius: 0; }
 .c.cur { background: var(--ps); }
 .c.zero { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; }
-.c.opt { color: color-mix(in srgb, var(--pc) 70%, var(--muted)); font-weight: 500; }
-.c.opt.nil { opacity: .55; }
-.c.opt::after { content: ""; position: absolute; inset: 4px; border: 2px dashed color-mix(in srgb, var(--pc) 45%, transparent); border-radius: 9px; }
+.c.pick { color: color-mix(in srgb, var(--pc) 70%, var(--muted)); font-weight: 500; }
+.c.pick.nil { opacity: .55; }
+.c.pick::after { content: ""; position: absolute; inset: 4px; border: 2px dashed color-mix(in srgb, var(--pc) 45%, transparent); border-radius: 9px; }
 .c.sel { background: var(--pc); color: var(--pi); font-weight: 700; text-decoration: none; opacity: 1; }
 .c.sel::after { border: 0; }
 .c.sum { font-size: clamp(.9rem, 2.1vh, 1.2rem); gap: 1px; align-content: center; }
@@ -127,6 +130,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--pc); outlin
 .crown.bounce { animation: crown 1s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes crown { 0% { transform: translateY(-30px) scale(1.8) rotate(-25deg); opacity: 0; } 60% { transform: translateY(0) scale(1.3) rotate(8deg); opacity: 1; } 100% { transform: none; } }
 @media (min-height: 860px) and (min-width: 400px) { .lab i { display: block; } .lab > span { display: grid; gap: 1px; } }
+
 
 /* ---------- dice tray ---------- */
 .tray { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 10px; display: grid; gap: 9px; }
@@ -222,6 +226,30 @@ input.codein { font: 700 1.6rem var(--display); letter-spacing: .2em; text-trans
 @keyframes deflate { 0% { transform: scale(.2); } 24% { transform: scale(1.25); } 32% { transform: scale(1.05) rotate(-6deg); } 44% { transform: translate(12vw, -6vh) rotate(50deg) scale(.85); } 56% { transform: translate(-14vw, -16vh) rotate(-70deg) scale(.65); } 68% { transform: translate(16vw, -26vh) rotate(130deg) scale(.5); } 80% { transform: translate(-9vw, -36vh) rotate(-80deg) scale(.35); } 100% { transform: translate(22vw, -64vh) rotate(220deg) scale(.1); opacity: 0; } }
 .hypeglow { position: fixed; inset: 0; pointer-events: none; z-index: 19; box-shadow: inset 0 0 70px 12px var(--pc); animation: glow .9s ease-in-out infinite alternate; }
 @keyframes glow { from { opacity: .3; } to { opacity: .95; } }
+/* shorter phones: a slimmer header, labels and dice tray, so the scorecard rows get the room */
+@media (max-height: 860px) {
+  .board { grid-template-rows: max-content repeat(16, minmax(26px, 1fr)); }
+  .status { font-size: .7rem; }
+  .app { gap: 6px; padding-block: 6px; }
+  .top { min-height: 34px; }
+  .brand svg { width: 24px; height: 24px; }
+  .brand h1 { font-size: 1.05rem; }
+  .iconbtn { width: 36px; height: 36px; font-size: 1rem; }
+  .pn { padding: 3px 4px; }
+  .pn .tl { font-size: 1.1rem; }
+  .pn small { display: none; }
+  .lab { font-size: .8rem; gap: 5px; padding: 0 6px; }
+  .lab svg { width: 16px; height: 16px; }
+  .c.pick::after { inset: 3px; border-radius: 7px; }
+  .c.sum small { font-size: .56rem; }
+  .tray { padding: 7px 8px; gap: 6px; border-radius: 16px; }
+  .tray .msg { font-size: .8rem; }
+  .d { max-width: 50px; padding-bottom: 12px; }
+  .d.held::after { font-size: .52rem; }
+  .btn.big { min-height: 44px; font-size: 1.02rem; }
+  .bell { padding: 4px 4px 4px 10px; font-size: .76rem; border-radius: 12px; }
+  .bell .btn { min-height: 34px; padding: 4px 10px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .hypeglow, .c.hot, .roller.rolling .rdie, .d.spin svg, .shout.sad b i, .crown.bounce, .c.pop { animation: none; }
   .shout b, .shout span { animation: fade 1.8s forwards; }
@@ -524,7 +552,7 @@ function render() {
     if (s != null) return `<div class="c ${isCur(i) ? 'cur' : ''} ${s === 0 ? 'zero' : ''} ${pop}" style="${pv(P[i])}">${s}</div>`;
     if (!pick) return `<div class="c ${isCur(i) ? 'cur' : ''} ${hot}" style="${pv(P[i])}">${hot ? '🤞' : ''}</div>`;
     const v = scoreFor(c, state.roll.dice, P[i]);
-    return `<button class="c cur opt ${v ? '' : 'nil'} ${selected === c.id ? 'sel' : ''} ${hot}" style="${pv(P[i])}" data-c="${c.id}" aria-label="${c.label}: ${v}">${v}</button>`;
+    return `<button class="c cur pick ${v ? '' : 'nil'} ${selected === c.id ? 'sel' : ''} ${hot}" style="${pv(P[i])}" data-c="${c.id}" aria-label="${c.label}: ${v}">${v}</button>`;
   };
   const lab = (title, hint, icon = '', extra = '') => `<div class="lab ${extra}">${icon}<span>${title}${hint ? `<i>${hint}</i>` : ''}</span></div>`;
   let h = `<div class="lab head"></div>` + P.map((p, i) => {
@@ -736,7 +764,7 @@ function bellHtml() {
   if (!me) return '';
   if (isIOS() && !standalone()) return `<div class="bell"><span>🔔 Add to your Home Screen to get “It’s Your Turn!” notifications.</span></div>`;
   if (!pushOK() || pushOn() || Notification.permission === 'denied') return '';
-  return `<div class="bell"><span>🔔 Get a notification when it’s your turn</span><button class="btn primary" id="bell">Turn on</button></div>`;
+  return `<div class="bell"><span>🔔 Get notified when it’s your turn</span><button class="btn primary" id="bell">Turn on</button></div>`;
 }
 function wireBell() { const b = document.getElementById('bell'); if (b) b.onclick = enablePush; }
 async function enablePush() {
