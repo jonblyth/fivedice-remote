@@ -44,7 +44,7 @@ export default {
       return withCors(json({ error: 'could not make a code' }, 500));
     }
 
-    const m = url.pathname.match(/^\/api\/games\/([A-Z0-9]{6})(\/(?:join|update|subscribe|test|ws))?$/);
+    const m = url.pathname.match(/^\/api\/games\/([A-Z0-9]{6})(\/(?:join|update|subscribe|test|ws|react))?$/);
     if (!m) return withCors(json({ error: 'not found' }, 404));
     const stub = env.GAMES.get(env.GAMES.idFromName(m[1]));
     const inner = new Request(`https://game/${m[1]}${m[2] || ''}${url.search}`, req);
@@ -80,11 +80,11 @@ export class Game extends DurableObject {
       const pair = new WebSocketPair();
       this.ctx.acceptWebSocket(pair[1], seat >= 0 ? ['s' + seat] : []);
       pair[1].serializeAttachment({ seat, t: Date.now() });
-      pair[1].send(JSON.stringify({ v: game.v, state: game.state }));
+      pair[1].send(JSON.stringify({ v: game.v, state: game.state, react: await this.ctx.storage.get('react') }));
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
 
-    if (req.method === 'GET' && !action) return json({ v: game.v, state: game.state, seats: meta.tokens.map(Boolean) });
+    if (req.method === 'GET' && !action) return json({ v: game.v, state: game.state, seats: meta.tokens.map(Boolean), react: await this.ctx.storage.get('react') });
     if (req.method !== 'POST') return json({ error: 'not found' }, 404);
     const text = await req.text();
     if (text.length > MAX_BODY) return json({ error: 'too big' }, 413);
@@ -122,6 +122,18 @@ export class Game extends DurableObject {
       meta.subs[seat] = s && s.endpoint && s.keys ? { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } } : null;
       await this.ctx.storage.put('meta', meta);
       return json({ ok: true });
+    }
+
+    // A quick emoji message to the other player. It's kept (just the latest one) so a phone that wasn't open sees it later.
+    if (action === 'react') {
+      const r = body.r || {};
+      const kind = String(r.kind || '').slice(0, 12), e = String(r.e || '').slice(0, 16), cap = String(r.cap || '').slice(0, 40);
+      if (!kind || !e) return json({ error: 'nothing to send' }, 400);
+      const react = { id: newToken().slice(0, 12), from: seat, kind, e, cap, t: Date.now() };
+      await this.ctx.storage.put('react', react);
+      const msg = JSON.stringify({ react });
+      for (const ws of this.ctx.getWebSockets('s' + (1 - seat))) { try { ws.send(msg); } catch (e) {} }
+      return json({ ok: true, id: react.id });
     }
 
     if (action === 'test') {

@@ -245,6 +245,28 @@ input.codein { font: 700 1.6rem var(--display); letter-spacing: .2em; text-trans
 .hypeglow { position: fixed; inset: 0; pointer-events: none; z-index: 19; box-shadow: inset 0 0 70px 12px var(--pc); animation: glow .9s ease-in-out infinite alternate; }
 @keyframes glow { from { opacity: .3; } to { opacity: .95; } }
 /* shorter phones: a slimmer header, labels and dice tray, so the scorecard rows get the room */
+/* emoji messages */
+.reacts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.rx { border: 1px solid var(--line); background: var(--bg); border-radius: 14px; min-height: 54px; padding: 0; font-size: 1.9rem; line-height: 1; transition: transform .12s, opacity .2s; }
+.rx:active { transform: scale(.86); }
+.rx:disabled { opacity: .35; }
+.react { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; pointer-events: none; z-index: 33; padding: 0 14px; }
+.react b { display: block; font-size: min(50vw, 30vh); line-height: 1.08; font-weight: 400; filter: drop-shadow(0 10px 16px rgb(0 0 0 / .25)); animation: rx-in 3.4s cubic-bezier(.2, 1.5, .4, 1) forwards; }
+.react b i { display: inline-block; font-style: normal; }
+.react span { display: block; margin-top: 6px; max-width: 14ch; font: 700 clamp(1.9rem, 10vw, 4.4rem)/1.04 var(--display); color: var(--pc); -webkit-text-stroke: 8px var(--surface); paint-order: stroke fill; filter: drop-shadow(0 5px 0 color-mix(in srgb, var(--pc) 35%, transparent)); animation: rx-cap 3.4s .12s cubic-bezier(.2, 1.4, .4, 1) both; }
+.react small { display: block; margin-top: 10px; font-weight: 700; font-size: 1rem; color: var(--fg); -webkit-text-stroke: 4px var(--surface); paint-order: stroke fill; animation: rx-cap 3.4s .2s both; }
+.k-angry b i { animation: rx-shake .11s .45s 16 linear; }
+.k-yawn b i { animation: rx-yawn 2.2s .4s ease-in-out; transform-origin: 50% 80%; }
+.k-laugh b i { animation: rx-hop .3s .4s 8 ease-in-out; }
+.k-cry b i { animation: rx-sob .55s .4s 4 ease-in-out; transform-origin: 50% 100%; }
+.k-rand b i { animation: rx-spin .9s .3s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes rx-in { 0% { transform: scale(.1) rotate(-25deg); opacity: 0; } 13% { transform: scale(1.12) rotate(6deg); opacity: 1; } 21% { transform: none; } 86% { transform: none; opacity: 1; } 100% { transform: scale(.6) translateY(-30px); opacity: 0; } }
+@keyframes rx-cap { 0% { transform: scale(.4); opacity: 0; } 14% { transform: scale(1.06); opacity: 1; } 21% { transform: none; } 86% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rx-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-6%) rotate(-5deg); } 75% { transform: translateX(6%) rotate(5deg); } }
+@keyframes rx-yawn { 0%, 100% { transform: none; } 35%, 65% { transform: scale(1.12, .88) rotate(-6deg); } }
+@keyframes rx-hop { 0%, 100% { transform: none; } 50% { transform: translateY(-10%) rotate(6deg); } }
+@keyframes rx-sob { 0%, 100% { transform: none; } 50% { transform: translateY(3%) scale(1.04, .95); } }
+@keyframes rx-spin { from { transform: rotate(-360deg) scale(.5); } to { transform: none; } }
 @media (max-height: 860px) {
   .board { grid-template-rows: max-content repeat(16, minmax(26px, 1fr)); }
   .status { font-size: .7rem; }
@@ -267,11 +289,14 @@ input.codein { font: 700 1.6rem var(--display); letter-spacing: .2em; text-trans
   .btn.big { min-height: 44px; font-size: 1.02rem; }
   .bell { padding: 4px 4px 4px 10px; font-size: .76rem; border-radius: 12px; }
   .bell .btn { min-height: 34px; padding: 4px 10px; }
+  .rx { min-height: 44px; font-size: 1.6rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hypeglow, .c.hot, .roller.rolling .rdie, .d.spin svg, .shout.sad b i, .crown.bounce, .c.pop { animation: none; }
   .c.landed { animation: none; box-shadow: inset 0 0 0 3px var(--pc); }
   .shout b, .shout span { animation: fade 1.8s forwards; }
+  .react b, .react span, .react small { animation: fade 3.2s forwards; }
+  .react b i { animation: none; }
   @keyframes fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 }
 </style>
@@ -428,13 +453,14 @@ function commit(mutate, notify) {
   });
 }
 function incoming(d) {
+  if (d && d.react) gotReact(d.react);
   if (!d || !d.state || d.v <= ver) return;
   if (pending) { held = d; return; }
   apply(d.state, d.v, state);
 }
 async function refresh() {
   if (!me) return;
-  try { const d = await api(`/api/games/${me.code}`); if (d.v > ver && !pending) apply(d.state, d.v, state); }
+  try { const d = await api(`/api/games/${me.code}`); if (d.v > ver && !pending) apply(d.state, d.v, state); gotReact(d.react); }
   catch (e) { if (e.status === 404) { toast('That game has gone.'); leave(); } }
 }
 
@@ -584,6 +610,53 @@ function replayOnOpen() {
   return true;
 }
 
+/* ---------- emoji messages, sent while it's the other player's turn ---------- */
+const REACTS = {
+  angry: { e: '😠', name: 'Angry', cap: 'FEWMIN', snd: () => sfx.roar() },
+  yawn:  { e: '🥱', name: 'Yawn', cap: 'BORE ME BABY ONE MORE TIME', snd: () => sfx.snore() },
+  laugh: { e: '😂', name: 'Laugh', cap: '', snd: () => pickOne([sfx.childLaugh, sfx.giantLaugh, sfx.cackle])() },
+  cry:   { e: '😢', name: 'Cry', cap: '', snd: () => pickOne([sfx.elephant, sfx.sob, sfx.ragtime])() },
+  rand:  { snd: () => sfx.boing() },
+};
+const FIFTHS = [['🦄','UNICORN'],['🌮','TACO'],['🛸','FLYING SAUCER'],['🐙','OCTOPUS'],['🍆','AUBERGINE'],['🦖','T-REX'],['🐸','FROG'],['💩','PILE OF POO'],['🦩','FLAMINGO'],['🥑','AVOCADO'],['🐧','PENGUIN'],['🦔','HEDGEHOG'],['🧀','CHEESE'],['🐌','SNAIL'],['🦆','DUCK'],['🍑','PEACH'],['🌈','RAINBOW'],['🦥','SLOTH'],['👻','GHOST'],['🤡','CLOWN'],['🍍','PINEAPPLE'],['🦀','CRAB'],['🥨','PRETZEL'],['🐝','HONEYBEE'],['🍩','DOUGHNUT'],['🦦','OTTER'],['🪩','MIRROR BALL'],['🐳','SPOUTING WHALE'],['🥦','BROCCOLI'],['🦘','KANGAROO']];
+// The fifth emoji changes each turn (the same one for the whole turn).
+function fifthEmoji() {
+  const key = `${me.code}:${state.game}:${state.turn}:${used(state.players[state.turn])}`;
+  return FIFTHS[[...key].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % FIFTHS.length];
+}
+let reactUntil = 0;
+function reactRow() {
+  const f = fifthEmoji(), cool = Date.now() < reactUntil, opp = other();
+  const opts = [...['angry', 'yawn', 'laugh', 'cry'].map(k => [k, REACTS[k].e, REACTS[k].name]), ['rand', f[0], f[1].toLowerCase()]];
+  return `<div class="reacts" role="group" aria-label="Send ${esc(opp.name)} an emoji">${opts.map(([k, e, l]) => `<button class="rx" data-react="${k}" ${cool ? 'disabled' : ''} aria-label="Send ${esc(l)}">${e}</button>`).join('')}</div>`;
+}
+function sendReact(kind) {
+  if (!me || !state || myTurn() || Date.now() < reactUntil || !REACTS[kind]) return;
+  const [e, cap] = kind === 'rand' ? fifthEmoji() : [REACTS[kind].e, ''];
+  reactUntil = Date.now() + 2000; renderTray();
+  setTimeout(() => { if (me && state) renderTray(); }, 2050);
+  api(`/api/games/${me.code}/react`, { token: me.token, r: { kind, e, cap } })
+    .then(() => toast(`Sent ${e}`)).catch(err => toast(err.message));
+}
+const REACT_KEY = 'fivedice-duo-react';
+function gotReact(r) {
+  if (!r || !me || r.from === me.seat || !REACTS[r.kind]) return;
+  try { if (localStorage.getItem(REACT_KEY) === r.id) return; localStorage.setItem(REACT_KEY, r.id); } catch (e) {}
+  if (Date.now() - r.t > 12 * 3600e3) return; // too old to be funny
+  // wait for a replay or a flying score to finish first
+  const go = () => document.getElementById('rp-dice') || document.querySelector('.bignum') ? setTimeout(go, 600) : showReact(r);
+  go();
+}
+function showReact(r) {
+  const R = REACTS[r.kind], p = state ? state.players[r.from] : null;
+  const e = r.kind === 'rand' ? r.e : R.e, cap = r.kind === 'rand' ? r.cap : R.cap;
+  document.querySelector('.react')?.remove();
+  const el = document.createElement('div'); el.className = 'react k-' + r.kind; if (p) el.style.cssText = pv(p);
+  el.innerHTML = `<b><i>${esc(e)}</i></b>${cap ? `<span>${esc(cap)}</span>` : ''}${p ? `<small>from ${esc(p.name)}</small>` : ''}`;
+  document.body.append(el); setTimeout(() => el.remove(), 3500);
+  R.snd();
+}
+
 /* ---------- render ---------- */
 const myTurn = () => !!state && !!me && state.joined[1] && !finished() && state.turn === me.seat;
 const other = () => state && me ? state.players[1 - me.seat] : null;
@@ -653,7 +726,7 @@ function renderTray() {
   tray.style.cssText = pv(roller);
   const canHold = mine && r.n > 0 && r.n < 3;
   const dice = `<div class="dice">${r.dice.map((v, k) => `<button class="d ${r.held[k] ? 'held' : ''} ${r.n === 0 ? 'idle' : ''}" data-d="${k}" ${canHold ? '' : 'aria-disabled="true"'} aria-label="Die showing ${v}${r.held[k] ? ', held' : ''}">${bigDie(v, r.held[k] && r.n > 0)}</button>`).join('')}</div>`;
-  let msg, buttons = '', rewatch = '';
+  let msg, buttons = '', rewatch = '', reacts = '';
   if (mine) {
     const T = state.lastTurn;
     if (r.n === 0 && T && T.p !== me.seat && T.g === state.game && T.rolls?.length) rewatch = `<button class="linkbtn" id="rewatch">▶ Watch ${esc(P[T.p].name)}’s turn again</button>`;
@@ -663,9 +736,10 @@ function renderTray() {
       buttons = `${r.n < 3 ? `<button class="btn big" id="roll">Roll again</button>` : ''}<button class="btn primary big" id="score">${v ? `Score ${v}` : 'Scratch'} · ${byId[selected].short || byId[selected].label}</button>`;
     } else buttons = `<button class="btn primary big" id="roll" ${r.n >= 3 ? 'disabled' : ''}>${r.n === 0 ? 'Roll' : r.n < 3 ? `Roll again (${3 - r.n} left)` : 'Pick a box'}</button>`;
   } else {
+    reacts = reactRow();
     msg = r.n === 0 ? `${esc(roller.name)}’s turn <small>· waiting for them to roll</small>` : `${esc(roller.name)} is rolling <small>· roll ${r.n} of 3</small>`;
   }
-  tray.innerHTML = `<div class="msg">${msg}</div>${dice}${buttons ? `<div class="row">${buttons}</div>` : ''}${rewatch}${bell}`;
+  tray.innerHTML = `<div class="msg">${msg}</div>${reacts}${dice}${buttons ? `<div class="row">${buttons}</div>` : ''}${rewatch}${bell}`;
   const rw = document.getElementById('rewatch'); if (rw) rw.onclick = replayLast;
   const rb = document.getElementById('roll'); if (rb) rb.onclick = roll;
   const sb = document.getElementById('score'); if (sb) sb.onclick = scoreIt;
@@ -991,6 +1065,7 @@ document.getElementById('board').addEventListener('click', e => {
   selected = c.dataset.c; render();
 });
 document.getElementById('tray').addEventListener('click', e => {
+  const x = e.target.closest('[data-react]'); if (x) return sendReact(x.dataset.react);
   const d = e.target.closest('[data-d]'); if (d && !d.hasAttribute('aria-disabled')) toggleHold(+d.dataset.d);
 });
 document.getElementById('settings').onclick = settings;
@@ -1225,6 +1300,104 @@ const sfx = {
     });
   },
 };
+/* sounds for the emoji messages */
+const shaper = k => { const w = ac.createWaveShaper(), c = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); } w.curve = c; return w; };
+function echo(time, fb, wet) { const inp = ac.createGain(), d = ac.createDelay(1), f = ac.createGain(), w = ac.createGain(); d.delayTime.value = time; f.gain.value = fb; w.gain.value = wet; inp.connect(master); inp.connect(d); d.connect(f); f.connect(d); d.connect(w); w.connect(master); return inp; }
+// One voiced syllable: a buzz shaped by formant filters (the vowel), with a breathy 'h' in front.
+function syl(t, dur, f0a, f0b, F, peak, dest, vib, breath = .4) {
+  const out = dest || master, o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(f0a, t); o.frequency.exponentialRampToValueAtTime(f0b, t + dur);
+  if (vib) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = vib[0]; lg.gain.value = vib[1]; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + .05); }
+  env(g, t, peak, Math.min(.04, dur * .25), dur * .45, dur * .4);
+  F.forEach(([f, q, a]) => { const b = filt('bandpass', f, q), ga = ac.createGain(); ga.gain.value = a; o.connect(b); b.connect(ga); ga.connect(g); });
+  g.connect(out); o.start(t); o.stop(t + dur + .05);
+  if (breath) { const h = ac.createGain(), bp = filt('bandpass', F[1][0], 1.2); env(h, t - .035, peak * breath, .01, .01, .05); noise(t - .035, .1).connect(bp); bp.connect(h); h.connect(out); }
+}
+// Play a sound at its own volume: everything it builds during the call feeds a gain instead of the main output.
+const level = (k, f) => function () { if (!audio()) return; const m = master, g = ac.createGain(); g.gain.value = k; g.connect(m); master = g; try { f(); } finally { master = m; } };
+const LEVELS = { roar: .28, snore: 1.3, childLaugh: 1, giantLaugh: .55, cackle: .4, elephant: .38, sob: .6, ragtime: 1, boing: .7 };
+Object.assign(sfx, Object.fromEntries(Object.entries({
+  roar() {
+    if (!audio()) return; const t = ac.currentTime + .03, d = 2.3;
+    const sh = shaper(6), lp = filt('lowpass', 500, 2), out = ac.createGain(), rasp = ac.createGain();
+    lp.frequency.setValueAtTime(350, t); lp.frequency.exponentialRampToValueAtTime(2200, t + .5); lp.frequency.exponentialRampToValueAtTime(900, t + 1.5); lp.frequency.exponentialRampToValueAtTime(300, t + d);
+    rasp.gain.value = .6; const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.type = 'square'; lfo.frequency.setValueAtTime(38, t); lfo.frequency.linearRampToValueAtTime(24, t + d); lg.gain.value = .4; lfo.connect(lg); lg.connect(rasp.gain);
+    [1, 1.013, .5].forEach(k => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(70 * k, t); o.frequency.exponentialRampToValueAtTime(150 * k, t + .45); o.frequency.exponentialRampToValueAtTime(120 * k, t + 1.3); o.frequency.exponentialRampToValueAtTime(60 * k, t + d); o.connect(rasp); o.start(t); o.stop(t + d + .1); });
+    const nb = filt('bandpass', 700, .8), ng = ac.createGain(); ng.gain.value = .5; noise(t, d).connect(nb); nb.connect(ng); ng.connect(rasp);
+    rasp.connect(sh); sh.connect(lp); lp.connect(out); env(out, t, .55, .22, 1.1, .9); out.connect(master);
+    lfo.start(t); lfo.stop(t + d + .1);
+  },
+  snore() {
+    if (!audio()) return; const t0 = ac.currentTime + .03;
+    for (let i = 0; i < 2; i++) {
+      const t = t0 + i * 2.3;
+      // in: a fluttering rumble
+      const o = ac.createOscillator(), og = ac.createGain(), am = ac.createGain(), lp = filt('lowpass', 420, 3), out = ac.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(65, t); o.frequency.linearRampToValueAtTime(80, t + 1.2); og.gain.value = .5; o.connect(og); og.connect(am);
+      const nb = filt('bandpass', 280, 1.5); noise(t, 1.3).connect(nb); nb.connect(am);
+      am.gain.value = .5; const fl = ac.createOscillator(), fg = ac.createGain(); fl.type = 'triangle'; fl.frequency.value = 30; fg.gain.value = .5; fl.connect(fg); fg.connect(am.gain);
+      am.connect(lp); lp.connect(out); env(out, t, .8, .9, .1, .3); out.connect(master);
+      o.start(t); o.stop(t + 1.4); fl.start(t); fl.stop(t + 1.4);
+      // out: a breathy whistle
+      const w = ac.createOscillator(), wg = ac.createGain(); w.type = 'sine'; w.frequency.setValueAtTime(1300, t + 1.45); w.frequency.exponentialRampToValueAtTime(700, t + 2.1); env(wg, t + 1.45, .06, .15, .2, .3); w.connect(wg); wg.connect(master); w.start(t + 1.45); w.stop(t + 2.2);
+      const hb = filt('bandpass', 1200, .7), hg = ac.createGain(); env(hg, t + 1.4, .14, .15, .25, .3); noise(t + 1.4, .75).connect(hb); hb.connect(hg); hg.connect(master);
+    }
+  },
+  childLaugh() {
+    if (!audio()) return; const t = ac.currentTime + .06, F = [[420, 5, 2.5], [2700, 7, 1.6], [3400, 8, .8]];
+    for (let i = 0; i < 8; i++) { const f = 560 - i * 14 + rnd(-15, 15); syl(t + i * .14 + (i > 4 ? .04 : 0), .1, f * 1.12, f * .92, F, .5, null, null, .5); }
+    const g = ac.createGain(), b = filt('bandpass', 2200, 1.5); env(g, t + 1.3, .12, .08, .05, .15); noise(t + 1.3, .3).connect(b); b.connect(g); g.connect(master);
+  },
+  giantLaugh() {
+    if (!audio()) return; const t = ac.currentTime + .06, F = [[480, 4, 3], [820, 6, 2], [2500, 8, .5]], e = echo(.18, .35, .5);
+    for (let i = 0; i < 4; i++) { const f = 105 - i * 6; syl(t + i * .42, .34, f * 1.1, f * .85, F, .9, e, [5, 2], .25); }
+  },
+  cackle() {
+    if (!audio()) return; const t = ac.currentTime + .06, F = [[700, 5, 2], [1900, 8, 2.2], [2900, 9, 1]], sh = shaper(2.5), pre = ac.createGain();
+    pre.connect(sh); sh.connect(master);
+    for (let i = 0; i < 11; i++) { const f = 850 + Math.sin(i / 10 * Math.PI) * 300; syl(t + i * .1, .075, f * 1.05, f * .95, F, .5, pre, null, .6); }
+    syl(t + 1.18, .65, 1150, 700, F, .55, pre, [9, 40], .3);
+  },
+  elephant() {
+    if (!audio()) return; const t = ac.currentTime + .03, d = 1.5, sh = shaper(5), bp = filt('bandpass', 1300, .7), hp = filt('highpass', 300), out = ac.createGain();
+    const vib = ac.createOscillator(), vg = ac.createGain(); vib.frequency.value = 7; vg.gain.value = 18; vib.connect(vg);
+    [[1, 'sawtooth', .6], [1.006, 'sawtooth', .5], [2.01, 'square', .2]].forEach(([k, type, a]) => {
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
+      o.frequency.setValueAtTime(260 * k, t); o.frequency.exponentialRampToValueAtTime(560 * k, t + .18); o.frequency.linearRampToValueAtTime(600 * k, t + .9); o.frequency.exponentialRampToValueAtTime(380 * k, t + d);
+      vg.connect(o.frequency); g.gain.value = a; o.connect(g); g.connect(sh); o.start(t); o.stop(t + d + .1);
+    });
+    const nb = filt('bandpass', 2500, 1), ng = ac.createGain(); ng.gain.value = .3; noise(t, d).connect(nb); nb.connect(ng); ng.connect(sh);
+    sh.connect(hp); hp.connect(bp); bp.connect(out); env(out, t, .5, .05, d - .5, .4); out.connect(master); vib.start(t); vib.stop(t + d + .1);
+  },
+  sob() {
+    if (!audio()) return; const t = ac.currentTime + .06, A = [[850, 5, 2.4], [1250, 6, 1.8], [2900, 8, .8]], U = [[400, 5, 2.4], [900, 6, 1.4], [2600, 8, .6]];
+    [0, .2, .38].forEach((s, i) => syl(t + s, .1, 480 + i * 40, 560 + i * 40, U, .35, null, null, .9)); // hiccupping breaths in
+    syl(t + .65, 1.5, 720, 430, A, .6, null, [6, 22], .5);                                         // a long wail
+    [2.3, 2.48, 2.64].forEach((s, i) => syl(t + s, .12, 520 - i * 30, 430 - i * 30, U, .3, null, null, .8)); // little sobs
+  },
+  ragtime() {
+    if (!audio()) return; const t = ac.currentTime + .05, s16 = .1, bus = ac.createGain(), lp = filt('lowpass', 3800); bus.gain.value = .55; bus.connect(lp); lp.connect(master);
+    const key = (n, at, len, v) => { const f = 440 * Math.pow(2, (n - 69) / 12); [[1, 'triangle', v], [1.0025, 'triangle', v * .7], [2, 'sine', v * .35], [3, 'sine', v * .12]].forEach(([k, type, a]) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f * k; g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(a, at + .006); g.gain.exponentialRampToValueAtTime(a * .3, at + .12); g.gain.exponentialRampToValueAtTime(.0001, at + .12 + len); o.connect(g); g.connect(bus); o.start(at); o.stop(at + len + .15); }); };
+    // stride left hand: bass, chord, bass, chord; the right hand syncopates over the top
+    const bars = [
+      { lh: [36, [52, 55, 60], 43, [52, 55, 60]], rh: [[0, 76], [1, 79], [3, 84], [4, 83], [5, 84], [7, 88]] },
+      { lh: [41, [57, 60, 65], 36, [57, 60, 65]], rh: [[0, 89], [2, 88], [3, 86], [4, 84], [6, 81], [7, 77]] },
+      { lh: [43, [53, 59, 62], 38, [53, 59, 62]], rh: [[0, 79], [1, 83], [3, 86], [4, 89], [5, 88], [7, 86]] },
+      { lh: [36, [52, 55, 60], [36, 48]], rh: [[0, 84], [2, 79], [3, 76], [4, [72, 76, 79, 84]]] },
+    ];
+    bars.forEach((b, i) => {
+      const t0 = t + i * 8 * s16;
+      b.lh.forEach((n, j) => { const at = t0 + j * 2 * s16, last = i === 3 && j === 2; [].concat(n).forEach(m => key(m, at, last ? .9 : Array.isArray(n) ? .12 : .3, Array.isArray(n) && !last ? .13 : .26)); });
+      b.rh.forEach(([st, n]) => [].concat(n).forEach(m => key(m, t0 + st * s16, i === 3 && st === 4 ? 1 : .22, .24)));
+    });
+  },
+  boing() {
+    if (!audio()) return; const t = ac.currentTime + .03, o = ac.createOscillator(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(420, t + .12); o.frequency.exponentialRampToValueAtTime(300, t + .8);
+    l.frequency.value = 16; lg.gain.setValueAtTime(90, t); lg.gain.exponentialRampToValueAtTime(2, t + .8); l.connect(lg); lg.connect(o.frequency);
+    env(g, t, .45, .01, .1, .7); o.connect(g); g.connect(master); o.start(t); o.stop(t + .9); l.start(t); l.stop(t + .9);
+  },
+}).map(([n, f]) => [n, level(LEVELS[n], f)])));
 function setSound(on) { soundOn = on; try { localStorage.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch (e) {} if (on) sfx.chime(); }
 
 /* ---------- light / dark ---------- */
@@ -1251,7 +1424,7 @@ async function start() {
   navigator.clearAppBadge?.().catch(() => {});
   render();
   if (!me) return;
-  try { const d = await api(`/api/games/${me.code}`); ver = d.v; state = d.state; render(); connect(); syncPush(); showRolloff(); if (!replayOnOpen() && finished() && !seen(`${me.code}-${state.game}`)) { seen(`${me.code}-${state.game}`, true); showResults(); } }
+  try { const d = await api(`/api/games/${me.code}`); ver = d.v; state = d.state; render(); connect(); syncPush(); showRolloff(); if (!replayOnOpen() && finished() && !seen(`${me.code}-${state.game}`)) { seen(`${me.code}-${state.game}`, true); showResults(); } gotReact(d.react); }
   catch (e) { if (e.status === 404) { toast('That game has gone.'); leave(); } else { toast(e.message); setTimeout(start, 4000); } }
 }
 start();
