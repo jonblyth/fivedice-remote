@@ -1153,26 +1153,39 @@ function boo(p, title, sub, big) {
 const SOUND_KEY = 'fivedice-duo-sound';
 let soundOn = true; try { soundOn = localStorage.getItem(SOUND_KEY) !== 'off'; } catch (e) {}
 let ac = null, master = null, noiseBuf = null;
+function build() {
+  const A = window.AudioContext || window.webkitAudioContext; if (!A) return null;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  ac = new A(); master = ac.createGain(); master.gain.value = .7; master.connect(ac.destination);
+  noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return ac;
+}
 function audio() {
   if (!soundOn) return null;
   try {
-    if (!ac) {
-      const A = window.AudioContext || window.webkitAudioContext; if (!A) return null;
-      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-      ac = new A(); master = ac.createGain(); master.gain.value = .7; master.connect(ac.destination);
-      noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
-      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    }
+    if (!ac || ac.state === 'closed') build();
+    if (!ac) return null;
     if (ac.state !== 'running') ac.resume().catch(() => {});
     return ac;
   } catch (e) { return null; }
 }
-// iOS can leave the audio 'interrupted'; on the next tap, start a fresh one so the sound still plays.
 function resetAudio() { if (!ac) return; try { ac.close(); } catch (e) {} ac = null; }
-document.addEventListener('pointerdown', () => {
-  if (!ac) return;
-  if (ac.state === 'suspended') ac.resume().catch(resetAudio); else if (ac.state !== 'running') resetAudio();
-}, true);
+// iPhones only let sound start from a finished tap (touchend/click, not finger-down). Most sounds here come from
+// the other phone's moves, with no tap, so every tap re-opens the sound: resume it, and if iOS has left it
+// 'interrupted' or it stayed stuck after an earlier tap, replace it with a fresh one while the tap allows it.
+function unlock() {
+  if (!soundOn) return;
+  try {
+    if (ac && ac.state !== 'running' && (ac.state !== 'suspended' || Date.now() - (ac.tried || Date.now()) > 1000)) resetAudio();
+    if (!ac) build();
+    if (!ac || ac.state === 'running') return;
+    ac.tried = ac.tried || Date.now();
+    ac.resume().catch(() => {});
+    const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, 22050); s.connect(ac.destination); s.start(0);
+  } catch (e) {}
+}
+['touchend', 'click'].forEach(ev => document.addEventListener(ev, unlock, true));
 function env(g, t, peak, a, hold, rel) { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.setValueAtTime(peak, t + a + hold); g.gain.exponentialRampToValueAtTime(.0001, t + a + hold + rel); }
 function tone(type, freq, t, dur, peak, dest) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t); env(g, t, peak, .01, dur * .3, dur * .7); o.connect(g); g.connect(dest || master); o.start(t); o.stop(t + dur + .05); }
 function noise(t, dur) { const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(t); s.stop(t + dur + .1); return s; }
@@ -1213,7 +1226,6 @@ const sfx = {
   },
 };
 function setSound(on) { soundOn = on; try { localStorage.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch (e) {} if (on) sfx.chime(); }
-document.addEventListener('pointerdown', () => audio(), { once: true });
 
 /* ---------- light / dark ---------- */
 const THEME_KEY = 'fivedice-duo-theme';
@@ -1227,7 +1239,8 @@ document.addEventListener('pointerdown', wake, { once: true });
 // Close the connection when the app goes into the background, so the service knows to send a notification instead.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { disconnect(); paintStatus(); return; }
-  resetAudio(); wake(); navigator.clearAppBadge?.().catch(() => {});
+  if (ac && ac.state !== 'running') ac.resume().catch(() => {});
+  wake(); navigator.clearAppBadge?.().catch(() => {});
   refresh().then(connect); syncPush();
 });
 addEventListener('pagehide', disconnect);
