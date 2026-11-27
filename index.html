@@ -193,6 +193,12 @@ input.codein { font: 700 1.6rem var(--display); letter-spacing: .2em; text-trans
 .roller.rolling .rdie { animation: tumble .28s linear infinite; }
 .roller.out { opacity: .35; transform: scale(.94); }
 .roller.win { border-color: var(--pc); transform: scale(1.05); box-shadow: 0 6px 20px color-mix(in srgb, var(--pc) 40%, transparent); }
+.dice.rp .d { display: block; }
+.rpsteps { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.rpsteps span { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 4px 10px; border-radius: 99px; background: var(--bg); color: var(--muted); transition: background .2s, color .2s; }
+.rpsteps span.done { color: var(--fg); }
+.rpsteps span.on { background: var(--pc); color: var(--pi); }
+.linkbtn { border: 0; background: none; color: var(--pc); font-weight: 600; font-size: .88rem; padding: 2px 4px; justify-self: center; }
 .toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-weight: 600; font-size: .9rem; z-index: 40; max-width: calc(100% - 32px); text-align: center; }
 
 /* ---------- celebrations (as in Henry Fivedice) ---------- */
@@ -312,13 +318,13 @@ const leaders = () => leadersS(state);
 // Everything below lives on the server and is the same on both phones. `me` (code, seat, token) stays on this phone.
 const newMatch = bestOf => ({ bestOf, wins: {}, played: 0, first: null });
 const keepMatch = m => ({ bestOf: m.bestOf, wins: { ...m.wins }, played: m.played, first: m.first });
-const newRoll = (id = 0, dice = [1, 2, 3, 4, 5]) => ({ dice, held: [false, false, false, false, false], n: 0, id });
+const newRoll = (id = 0, dice = [1, 2, 3, 4, 5]) => ({ dice, held: [false, false, false, false, false], n: 0, id, log: [] });
 function freshGame(s, match) {
   s.players.forEach(p => { p.scores = {}; p.wb = 0; });
   s.match = match;
   s.turn = match.first == null ? 0 : (match.first + match.played) % 2;
   s.roll = newRoll((s.roll?.id || 0) + 1, s.roll?.dice);
-  s.winners = []; s.last = null; s.game = (s.game || 0) + 1;
+  s.winners = []; s.last = null; s.lastTurn = null; s.game = (s.game || 0) + 1;
 }
 // Who goes first: both roll, highest wins, ties roll again. Worked out once and stored, so both phones show the same rolls.
 function makeRolloff() {
@@ -332,6 +338,7 @@ function makeRolloff() {
 }
 
 let state = null, ver = 0, me = null, selected = null, lastCell = null, bounceCrown = -1;
+const liveSeen = new Set(); // roll ids this phone saw happen
 try { me = JSON.parse(localStorage.getItem(ME_KEY)); } catch (e) {}
 const saveMe = () => { try { me ? localStorage.setItem(ME_KEY, JSON.stringify(me)) : localStorage.removeItem(ME_KEY); } catch (e) {} };
 const seen = (k, set) => { try { if (set) localStorage.setItem('fivedice-duo-seen-' + k, '1'); return localStorage.getItem('fivedice-duo-seen-' + k) === '1'; } catch (e) { return false; } };
@@ -403,23 +410,93 @@ function apply(next, v, prev) {
   render();
   if (!prev) return;
   if (next.game !== prev.game) closeSheet();
-  if (next.roll.id !== prev.roll.id && next.roll.n > prev.roll.n) animateRoll(next.roll);
+  if (next.roll.id !== prev.roll.id && next.roll.n > prev.roll.n) { animateRoll(next.roll); if (!document.hidden) liveSeen.add(next.roll.id); }
   if (next.rolloff && next.rolloff.id !== prev.rolloff?.id) showRolloff();
   const L = next.last;
   if (L && L.id !== prev.last?.id && next.game === prev.game) {
     lastCell = `${L.p}:${L.c}`;
-    const before = totals(prev.players[L.p]), after = totals(next.players[L.p]), p = next.players[L.p];
+    const before = totals(prev.players[L.p]), after = totals(next.players[L.p]);
     const lb = leadersS(prev), la = leadersS(next);
     if (la.length === 1 && la[0] === L.p && !(lb.length === 1 && lb[0] === L.p)) bounceCrown = L.p;
     render();
-    if (finishedS(next)) {
-      seen(`${me.code}-${next.game}`, true);
-      const w = la.map(i => next.players[i]);
-      party(3, w[0] || p, w.length > 1 ? 'It’s a tie!' : `${w[0].name} wins!`, '', ['🏆', '👑', '🎉']);
-      setTimeout(showResults, calm ? 400 : 2300);
-    } else if (L.wb) party(3, p, 'Wowzer again!', '+100 bonus', ['🤯', '🎲', '✨', '💯']);
-    else cheer(p, byId[L.c], L.v, before, after);
+    const effects = () => turnEffects(L.p, L.c, L.v, L.wb, before, after);
+    const T = next.lastTurn;
+    if (T && T.id === L.id) {
+      seen(turnKey(T), true);
+      // missed some of their rolls? play the turn back first
+      if (T.p !== me.seat && T.rolls.length && !T.rolls.every(r => liveSeen.has(r.id))) return replay(T, effects);
+    }
+    effects();
   }
+}
+
+function turnEffects(pi, cid, v, wb, before, after) {
+  const p = state.players[pi];
+  if (finished()) {
+    seen(`${me.code}-${state.game}`, true);
+    const w = leaders().map(i => state.players[i]);
+    party(3, w[0] || p, w.length > 1 ? 'It’s a tie!' : `${w[0].name} wins!`, '', ['🏆', '👑', '🎉']);
+    setTimeout(showResults, calm ? 400 : 2300);
+  } else if (wb) party(3, p, 'Wowzer again!', '+100 bonus', ['🤯', '🎲', '✨', '💯']);
+  else cheer(p, byId[cid], v, before, after);
+}
+const turnKey = T => `turn-${me.code}-${T.g}-${T.id}`;
+
+/* ---------- replay: their turn, roll by roll ---------- */
+function replay(T, then) {
+  const p = state.players[T.p], c = byId[T.c], rolls = T.rolls, timers = [];
+  let over = false;
+  openSheet(`<div><h2>${esc(p.name)}’s turn</h2><p id="rp-msg">Here’s how it went…</p></div>
+    <div class="dice rp" id="rp-dice">${rolls[0].d.map(v => `<span class="d idle">${bigDie(v, false)}</span>`).join('')}</div>
+    <div class="rpsteps">${rolls.map((_, i) => `<span id="rp-s${i}">Roll ${i + 1}</span>`).join('')}<span id="rp-end">${esc(c.short || c.label)}</span></div>
+    <div class="row"><button class="btn" id="rp-skip">Skip to the end</button><button class="btn primary" id="rp-done" disabled>Done</button></div>`, p);
+  sheet.querySelector('.scrim').removeAttribute('data-close');
+  const box = document.getElementById('rp-dice'), msg = document.getElementById('rp-msg'), skip = document.getElementById('rp-skip'), done = document.getElementById('rp-done');
+  const draw = (dice, held, spin) => { if (box.isConnected) box.innerHTML = dice.map((v, k) => `<span class="d ${held[k] ? 'held' : ''} ${spin && spin[k] ? 'spin' : ''}">${bigDie(v, held[k])}</span>`).join(''); };
+  const wait = (ms, f) => timers.push(setTimeout(f, calm ? Math.min(ms, 300) : ms));
+  const mark = i => rolls.forEach((_, j) => { const el = document.getElementById('rp-s' + j); if (el) el.className = j < i ? 'done' : j === i ? 'on' : ''; });
+  const finish = () => {
+    if (over) return; over = true;
+    timers.forEach(t => clearTimeout(t));
+    draw(rolls[rolls.length - 1].d, [false, false, false, false, false]);
+    mark(rolls.length); const end = document.getElementById('rp-end'); if (end) end.className = 'on';
+    msg.textContent = T.v ? `Scored ${T.v} in ${c.label}${T.wb ? ', plus a 100 Wowzer bonus' : ''}.` : `Scratched ${c.label}.`;
+    skip.hidden = true; done.disabled = false;
+    then && then();
+  };
+  const step = i => {
+    if (i >= rolls.length) return finish();
+    const r = rolls[i], before = i ? rolls[i - 1].d : r.d, kept = r.k.filter(Boolean).length;
+    mark(i);
+    if (i && kept) { draw(before, r.k); msg.textContent = `Roll ${i + 1}: kept ${before.filter((_, k) => r.k[k]).join(', ')} and rolled the rest`; }
+    else msg.textContent = i ? `Roll ${i + 1}: rolled all five again` : 'Roll 1';
+    wait(i && kept ? 1000 : 200, () => {
+      sfx.rattle();
+      const spin = r.k.map(h => !h);
+      let n = 0;
+      const iv = setInterval(() => {
+        draw(r.d.map((v, k) => spin[k] ? d6() : before[k]), r.k, spin);
+        if (++n >= 7) { clearInterval(iv); draw(r.d, r.k); wait(1200, () => step(i + 1)); }
+      }, 85);
+      timers.push(iv);
+    });
+  };
+  skip.onclick = finish;
+  done.onclick = () => { timers.forEach(t => clearTimeout(t)); closeSheet(); };
+  wait(600, () => step(0));
+}
+function replayLast() {
+  const T = state.lastTurn; if (!T) return;
+  replay(T, null);
+}
+function replayOnOpen() {
+  const T = state.lastTurn;
+  if (!T || T.p === me.seat || T.g !== state.game || !T.rolls?.length || seen(turnKey(T))) return false;
+  seen(turnKey(T), true);
+  const p = state.players[T.p], was = structuredClone(p);
+  delete was.scores[T.c]; if (T.wb) was.wb--;
+  replay(T, () => turnEffects(T.p, T.c, T.v, T.wb, totals(was), totals(p)));
+  return true;
 }
 
 /* ---------- render ---------- */
@@ -486,8 +563,10 @@ function renderTray() {
   tray.style.cssText = pv(roller);
   const canHold = mine && r.n > 0 && r.n < 3;
   const dice = `<div class="dice">${r.dice.map((v, k) => `<button class="d ${r.held[k] ? 'held' : ''} ${r.n === 0 ? 'idle' : ''}" data-d="${k}" ${canHold ? '' : 'aria-disabled="true"'} aria-label="Die showing ${v}${r.held[k] ? ', held' : ''}">${bigDie(v, r.held[k] && r.n > 0)}</button>`).join('')}</div>`;
-  let msg, buttons = '';
+  let msg, buttons = '', rewatch = '';
   if (mine) {
+    const T = state.lastTurn;
+    if (r.n === 0 && T && T.p !== me.seat && T.g === state.game && T.rolls?.length) rewatch = `<button class="linkbtn" id="rewatch">▶ Watch ${esc(P[T.p].name)}’s turn again</button>`;
     msg = r.n === 0 ? `Your turn! <small>Roll the dice</small>` : r.n < 3 ? `Roll ${r.n} of 3 <small>· tap dice to hold, or pick a box</small>` : `Last roll <small>· pick a box to score</small>`;
     if (selected) {
       const v = scoreFor(byId[selected], r.dice, P[me.seat]);
@@ -496,7 +575,8 @@ function renderTray() {
   } else {
     msg = r.n === 0 ? `${esc(roller.name)}’s turn <small>· waiting for them to roll</small>` : `${esc(roller.name)} is rolling <small>· roll ${r.n} of 3</small>`;
   }
-  tray.innerHTML = `<div class="msg">${msg}</div>${dice}${buttons ? `<div class="row">${buttons}</div>` : ''}${bell}`;
+  tray.innerHTML = `<div class="msg">${msg}</div>${dice}${buttons ? `<div class="row">${buttons}</div>` : ''}${rewatch}${bell}`;
+  const rw = document.getElementById('rewatch'); if (rw) rw.onclick = replayLast;
   const rb = document.getElementById('roll'); if (rb) rb.onclick = roll;
   const sb = document.getElementById('score'); if (sb) sb.onclick = scoreIt;
   wireBell();
@@ -513,7 +593,12 @@ function paintStatus() {
 function roll() {
   if (!myTurn() || state.roll.n >= 3) return;
   selected = null;
-  commit(s => { const r = s.roll; r.dice = r.dice.map((v, k) => r.n > 0 && r.held[k] ? v : d6()); r.n++; r.id++; if (r.n >= 3) r.held = r.held.map(() => false); });
+  commit(s => {
+    const r = s.roll, keep = r.held.map(h => r.n > 0 && h);
+    r.dice = r.dice.map((v, k) => keep[k] ? v : d6()); r.n++; r.id++;
+    (r.log = r.log || []).push({ d: [...r.dice], k: keep, id: r.id }); // kept for the replay
+    if (r.n >= 3) r.held = r.held.map(() => false);
+  });
 }
 function toggleHold(k) {
   if (!myTurn() || state.roll.n === 0 || state.roll.n >= 3) return;
@@ -528,6 +613,7 @@ function scoreIt() {
     const bonus = isWowzer(d) && p.scores.wowzer === 50;
     p.scores[cid] = v; if (bonus) p.wb++;
     s.last = { p: pi, c: cid, v, wb: bonus, id: (s.last?.id || 0) + 1 };
+    s.lastTurn = { p: pi, c: cid, v, wb: bonus, id: s.last.id, g: s.game, rolls: s.roll.log || [] };
     s.roll = newRoll(s.roll.id + 1, d);
     if (finishedS(s)) {
       const w = leadersS(s).map(i => s.players[i].name);
@@ -1060,7 +1146,7 @@ async function start() {
   navigator.clearAppBadge?.().catch(() => {});
   render();
   if (!me) return;
-  try { const d = await api(`/api/games/${me.code}`); ver = d.v; state = d.state; render(); connect(); syncPush(); showRolloff(); if (finished() && !seen(`${me.code}-${state.game}`)) { seen(`${me.code}-${state.game}`, true); showResults(); } }
+  try { const d = await api(`/api/games/${me.code}`); ver = d.v; state = d.state; render(); connect(); syncPush(); showRolloff(); if (!replayOnOpen() && finished() && !seen(`${me.code}-${state.game}`)) { seen(`${me.code}-${state.game}`, true); showResults(); } }
   catch (e) { if (e.status === 404) { toast('That game has gone.'); leave(); } else { toast(e.message); setTimeout(start, 4000); } }
 }
 start();
