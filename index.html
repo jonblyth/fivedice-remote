@@ -1,0 +1,1067 @@
+<meta charset="utf-8">
+<title>Henry Fivedice Duo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<script>try { const t = localStorage.getItem('fivedice-duo-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one phone screen. Header, a two-player scorecard that fills the middle, and the dice tray at the bottom.
+   Same palette, type and effects as Henry Fivedice. */
+:root {
+  --bg: #F1F2F8; --surface: #FFFFFF; --fg: #191C2B; --muted: #5E6478; --line: #DFE2EC;
+  --scrim: rgba(18, 20, 35, .45);
+  --gold: #FFC21A; --gold-edge: #C98A00;
+  --die: #FFFFFF; --pip: #191C2B;
+  --c-red: #E5484D;    --c-red-soft: #FDE4E5;    --c-red-ink: #FFFFFF;
+  --c-blue: #2F6BEA;   --c-blue-soft: #E1EAFD;   --c-blue-ink: #FFFFFF;
+  --c-green: #1E9550;  --c-green-soft: #DCF3E4;  --c-green-ink: #FFFFFF;
+  --c-yellow: #F5C400; --c-yellow-soft: #FFF4C2; --c-yellow-ink: #3A2E00;
+  --c-purple: #8E4EC6; --c-purple-soft: #F0E4FA; --c-purple-ink: #FFFFFF;
+  --c-orange: #F07A1A; --c-orange-soft: #FDE8D6; --c-orange-ink: #3A1A00;
+  --c-pink: #E5468F;   --c-pink-soft: #FCE2EE;   --c-pink-ink: #FFFFFF;
+  --c-teal: #0E8A7C;   --c-teal-soft: #D8F2EE;   --c-teal-ink: #FFFFFF;
+  --pc: var(--c-blue); --ps: var(--c-blue-soft); --pi: var(--c-blue-ink);
+  --display: "Fredoka", "Avenir Next Rounded", "Avenir Next", system-ui, sans-serif;
+  --body: "Inter", -apple-system, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12131C; --surface: #1B1D2A; --fg: #ECEDF5; --muted: #9BA0B5; --line: #2C2F42; --scrim: rgba(0,0,0,.6);
+  --gold: #FFC933; --gold-edge: #A87300;
+  --die: #ECEDF5; --pip: #12131C;
+  --c-red: #FF6369;    --c-red-soft: #3D1F25;    --c-red-ink: #1A0B0D;
+  --c-blue: #6E9BFF;   --c-blue-soft: #1C2747;   --c-blue-ink: #0A1022;
+  --c-green: #3DD68C;  --c-green-soft: #163428;  --c-green-ink: #06190F;
+  --c-yellow: #FFD60A; --c-yellow-soft: #3A3314; --c-yellow-ink: #2A2100;
+  --c-purple: #B98AF0; --c-purple-soft: #2D2142; --c-purple-ink: #170A26;
+  --c-orange: #FF9A4D; --c-orange-soft: #3D2717; --c-orange-ink: #231000;
+  --c-pink: #FF73B0;   --c-pink-soft: #3D1D2E;   --c-pink-ink: #24081A;
+  --c-teal: #2DD4BF;   --c-teal-soft: #123532;   --c-teal-ink: #021A17;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #12131C; --surface: #1B1D2A; --fg: #ECEDF5; --muted: #9BA0B5; --line: #2C2F42; --scrim: rgba(0,0,0,.6);
+  --gold: #FFC933; --gold-edge: #A87300;
+  --die: #ECEDF5; --pip: #12131C;
+  --c-red: #FF6369;    --c-red-soft: #3D1F25;    --c-red-ink: #1A0B0D;
+  --c-blue: #6E9BFF;   --c-blue-soft: #1C2747;   --c-blue-ink: #0A1022;
+  --c-green: #3DD68C;  --c-green-soft: #163428;  --c-green-ink: #06190F;
+  --c-yellow: #FFD60A; --c-yellow-soft: #3A3314; --c-yellow-ink: #2A2100;
+  --c-purple: #B98AF0; --c-purple-soft: #2D2142; --c-purple-ink: #170A26;
+  --c-orange: #FF9A4D; --c-orange-soft: #3D2717; --c-orange-ink: #231000;
+  --c-pink: #FF73B0;   --c-pink-soft: #3D1D2E;   --c-pink-ink: #24081A;
+  --c-teal: #2DD4BF;   --c-teal-soft: #123532;   --c-teal-ink: #021A17;
+  color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html { height: 100%; }
+body {
+  height: 100%; overflow: hidden; margin: 0;
+  background: var(--bg); color: var(--fg); font: 15px/1.35 var(--body);
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--pc); outline-offset: 2px; }
+
+.app {
+  height: 100%; width: min(100%, 600px); margin: 0 auto;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px;
+  padding-block: 8px;
+  padding-left: max(10px, env(safe-area-inset-left, 0px));
+  padding-right: max(10px, env(safe-area-inset-right, 0px));
+}
+.app.lobbying { grid-template-rows: auto minmax(0, 1fr); }
+
+/* ---------- header ---------- */
+.top { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.brand { display: flex; align-items: center; gap: 8px; }
+.brand svg { width: 30px; height: 30px; flex: none; transform: rotate(-8deg); }
+.brand h1 { margin: 0; font: 700 1.2rem/1 var(--display); white-space: nowrap; }
+.brand .duo { font: 600 .66rem var(--body); letter-spacing: .08em; text-transform: uppercase; background: var(--fg); color: var(--bg); border-radius: 99px; padding: 2px 7px; vertical-align: 2px; margin-left: 4px; }
+.status { flex: 1; min-width: 0; text-align: right; color: var(--muted); font-size: .78rem; font-weight: 600; line-height: 1.2; }
+.live { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 5px; vertical-align: 1px; }
+.live.on { background: var(--c-green); }
+.iconbtn { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; width: 42px; height: 42px; font-size: 1.15rem; flex: none; }
+
+/* ---------- scorecard ---------- */
+.board {
+  min-height: 0; display: grid; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+  grid-template-columns: minmax(104px, 1.3fr) repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto repeat(16, minmax(0, 1fr));
+  font-variant-numeric: tabular-nums;
+}
+.board > * { border-bottom: 1px solid var(--line); min-height: 0; min-width: 0; }
+.board > .last { border-bottom: 0; }
+.board > .brk { border-bottom: 3px solid var(--line); }
+.lab { display: flex; align-items: center; gap: 7px; padding: 0 9px; font-weight: 600; font-size: .88rem; line-height: 1.1; }
+.lab svg { width: 19px; height: 19px; flex: none; }
+.lab i { display: none; font-style: normal; font-size: .7rem; font-weight: 500; color: var(--muted); }
+.lab.tot { background: var(--bg); font-weight: 500; color: var(--muted); }
+.wowtag { display: inline-block; background: var(--gold); color: #3A2A00; font-size: .62rem; font-weight: 700; padding: 1px 6px; border-radius: 99px; margin-left: 3px; }
+.head { padding: 6px 4px; }
+.pn { width: 100%; height: 100%; border-radius: 12px; background: var(--pc); color: var(--pi); padding: 5px 6px; display: grid; justify-items: center; gap: 1px; opacity: .55; transition: opacity .2s, transform .2s; }
+.pn.cur { opacity: 1; transform: scale(1.03); box-shadow: 0 4px 14px color-mix(in srgb, var(--pc) 45%, transparent); }
+.done .pn, .pn.waiting { opacity: 1; }
+.pn.waiting { background: var(--ps); color: var(--muted); }
+.pn .nm { font: 600 .92rem/1.1 var(--display); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn .tl { display: flex; align-items: center; gap: 4px; font: 700 1.35rem/1 var(--display); }
+.pn small { font: 600 .6rem var(--body); letter-spacing: .05em; text-transform: uppercase; opacity: .9; }
+.pips { display: flex; gap: 3px; }
+.pips i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; }
+.pips i.on { background: currentColor; }
+.c { border: 0; border-left: 1px solid var(--line); background: color-mix(in srgb, var(--ps) 45%, var(--surface)); display: grid; place-items: center; font: 600 clamp(.95rem, 2.4vh, 1.4rem)/1 var(--display); padding: 0; position: relative; }
+.c.cur { background: var(--ps); }
+.c.zero { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; }
+.c.opt { color: color-mix(in srgb, var(--pc) 70%, var(--muted)); font-weight: 500; }
+.c.opt.nil { opacity: .55; }
+.c.opt::after { content: ""; position: absolute; inset: 4px; border: 2px dashed color-mix(in srgb, var(--pc) 45%, transparent); border-radius: 9px; }
+.c.sel { background: var(--pc); color: var(--pi); font-weight: 700; text-decoration: none; opacity: 1; }
+.c.sel::after { border: 0; }
+.c.sum { font-size: clamp(.9rem, 2.1vh, 1.2rem); gap: 1px; align-content: center; }
+.c.sum small { font: 600 .62rem var(--body); color: var(--muted); }
+.c.sum small.ahead, .earned { color: var(--c-green); }
+.c.pop { animation: pop .5s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes pop { 0% { transform: scale(.6); } 100% { transform: none; } }
+.c.hot { animation: hot .6s ease-in-out infinite alternate; z-index: 1; }
+@keyframes hot { from { box-shadow: inset 0 0 0 3px var(--pc); } to { box-shadow: inset 0 0 0 3px var(--pc), 0 0 20px 5px var(--pc); } }
+.crown { width: 20px; height: 15px; display: block; filter: drop-shadow(0 1px 0 var(--gold-edge)); }
+.crown.bounce { animation: crown 1s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes crown { 0% { transform: translateY(-30px) scale(1.8) rotate(-25deg); opacity: 0; } 60% { transform: translateY(0) scale(1.3) rotate(8deg); opacity: 1; } 100% { transform: none; } }
+@media (min-height: 860px) and (min-width: 400px) { .lab i { display: block; } .lab > span { display: grid; gap: 1px; } }
+
+/* ---------- dice tray ---------- */
+.tray { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 10px; display: grid; gap: 9px; }
+.tray .msg { text-align: center; font-weight: 600; font-size: .9rem; min-height: 1.2em; }
+.tray .msg small { color: var(--muted); font-weight: 500; }
+.dice { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.d { border: 0; background: none; padding: 0 0 16px; position: relative; aspect-ratio: 1 / 1.25; max-height: 82px; justify-self: center; width: 100%; max-width: 66px; }
+.d svg { width: 100%; display: block; filter: drop-shadow(0 3px 0 color-mix(in srgb, var(--fg) 18%, transparent)); transition: transform .15s; }
+.d.held svg { transform: translateY(-5px); filter: drop-shadow(0 0 0 var(--pc)) drop-shadow(0 4px 8px color-mix(in srgb, var(--pc) 55%, transparent)); }
+.d.held::after { content: "HELD"; position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font: 700 .6rem var(--body); letter-spacing: .1em; color: var(--pc); }
+.d.idle svg { opacity: .35; }
+.d.spin svg { animation: tumble .18s linear infinite; }
+@keyframes tumble { 0%, 100% { transform: none; } 25% { transform: rotate(18deg) translateY(-6px); } 75% { transform: rotate(-18deg) translateY(-3px); } }
+.d[aria-disabled] { cursor: default; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 10px 14px; font-weight: 600; min-height: 48px; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.primary { background: var(--pc); color: var(--pi); border-color: var(--pc); }
+.btn.big { min-height: 56px; font: 700 1.2rem var(--display); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.row > * { flex: 1; }
+.code { font: 700 2.4rem/1 var(--display); letter-spacing: .14em; text-align: center; color: var(--pc); -webkit-user-select: text; user-select: text; }
+.note { font-size: .82rem; color: var(--muted); text-align: center; margin: 0; }
+.bell { display: flex; align-items: center; gap: 10px; background: var(--ps); border-radius: 14px; padding: 8px 8px 8px 12px; font-size: .84rem; font-weight: 600; }
+.bell span { flex: 1; }
+.bell .btn { min-height: 40px; flex: none; padding: 6px 12px; }
+
+/* ---------- lobby ---------- */
+.lobby { min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 12px; padding-bottom: 20px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 16px; display: grid; gap: 12px; }
+.card h2 { margin: 0; font: 700 1.35rem var(--display); }
+.card p { margin: 0; color: var(--muted); font-size: .9rem; }
+.hello { text-align: center; padding: 18px 8px 6px; }
+.hello svg { width: 64px; height: 64px; transform: rotate(-8deg); }
+.hello h2 { margin: 6px 0 2px; font: 700 1.9rem var(--display); }
+.hello p { margin: 0; color: var(--muted); }
+input[type=text] { font: 500 1.1rem var(--body); color: var(--fg); background: var(--surface); border: 2px solid var(--pc); border-radius: 12px; padding: 10px 12px; min-height: 50px; width: 100%; -webkit-user-select: text; user-select: text; }
+input.codein { font: 700 1.6rem var(--display); letter-spacing: .2em; text-transform: uppercase; text-align: center; }
+.err { color: var(--c-red); font-weight: 600; font-size: .88rem; }
+
+/* ---------- sheets ---------- */
+.scrim { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: center; justify-content: center; z-index: 20; padding: max(16px, env(safe-area-inset-top, 0px)) 14px max(16px, env(safe-area-inset-bottom, 0px)); }
+.panel { background: var(--surface); width: min(520px, 100%); border-radius: 24px; padding: 20px; display: grid; gap: 14px; max-height: 100%; overflow-y: auto; }
+.panel h2 { margin: 0; font: 700 1.5rem/1.15 var(--display); }
+.panel p { margin: 4px 0 0; color: var(--muted); }
+.lbl { font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: -6px; }
+.opt { border: 1px solid var(--line); background: var(--bg); border-radius: 14px; min-height: 54px; font: 600 1.05rem var(--display); display: grid; place-content: center; gap: 2px; padding: 4px; }
+.opt small { font: 500 .68rem var(--body); color: var(--muted); }
+.opt.sel { background: var(--pc); color: var(--pi); border-color: var(--pc); }
+.opt.sel small { color: inherit; }
+.seg { display: flex; gap: 6px; }
+.seg .opt { flex: 1; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.sw { width: 38px; height: 38px; border-radius: 50%; background: var(--pc); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--line); }
+.sw[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--fg); transform: scale(1.08); }
+.sw:disabled { opacity: .25; }
+.rank { display: grid; gap: 8px; }
+.rank div { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 14px; background: var(--ps); font-weight: 600; }
+.rank div span { flex: 1; }
+.rank div:first-child { background: var(--pc); color: var(--pi); font: 700 1.3rem var(--display); }
+.rank b { font: 700 1.25rem var(--display); }
+.rollers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.roller { border: 3px solid transparent; background: var(--ps); border-radius: 18px; padding: 14px 8px; display: grid; justify-items: center; gap: 8px; font: 600 1.05rem var(--display); overflow-wrap: anywhere; transition: opacity .3s, transform .3s, border-color .3s; }
+.rdie svg { width: 68px; height: 68px; display: block; }
+.roller.rolling .rdie { animation: tumble .28s linear infinite; }
+.roller.out { opacity: .35; transform: scale(.94); }
+.roller.win { border-color: var(--pc); transform: scale(1.05); box-shadow: 0 6px 20px color-mix(in srgb, var(--pc) 40%, transparent); }
+.toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-weight: 600; font-size: .9rem; z-index: 40; max-width: calc(100% - 32px); text-align: center; }
+
+/* ---------- celebrations (as in Henry Fivedice) ---------- */
+#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
+.shout { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; z-index: 31; padding: 0 12px; }
+.shout b { display: block; font: 700 clamp(2.6rem, 13vw, 7.5rem)/1 var(--display); color: var(--pc); -webkit-text-stroke: 9px var(--surface); paint-order: stroke fill; filter: drop-shadow(0 6px 0 color-mix(in srgb, var(--pc) 35%, transparent)); animation: shout 2.1s cubic-bezier(.2, 1.4, .4, 1) forwards; }
+.shout span { display: block; margin-top: 6px; font: 700 clamp(1.2rem, 5vw, 2.4rem) var(--display); color: var(--fg); -webkit-text-stroke: 6px var(--surface); paint-order: stroke fill; animation: shout 2.1s .08s cubic-bezier(.2, 1.4, .4, 1) both; }
+.shout.small b { font-size: clamp(2.2rem, 10vw, 5rem); }
+@keyframes shout { 0% { transform: scale(.2) rotate(-12deg); opacity: 0; } 18% { transform: scale(1.12) rotate(3deg); opacity: 1; } 28% { transform: scale(1) rotate(-2deg); } 78% { transform: scale(1) rotate(-2deg); opacity: 1; } 100% { transform: scale(1.3); opacity: 0; } }
+.fly { position: fixed; left: 0; top: 0; font-size: min(30vh, 220px); line-height: 1; pointer-events: none; z-index: 31; animation: fly 1.7s cubic-bezier(.45, .05, .4, 1) forwards; }
+@keyframes fly { 0% { transform: translate(-40vw, 70vh) rotate(-40deg) scale(.6); } 50% { transform: translate(30vw, 26vh) rotate(0deg) scale(1.2); } 62% { transform: translate(36vw, 24vh) rotate(8deg) scale(1.1); } 100% { transform: translate(120vw, -30vh) rotate(40deg) scale(.7); } }
+.shout.sad b { filter: grayscale(.55); animation: sadin 2.6s ease forwards; }
+.shout.sad b i { display: inline-block; font-style: normal; animation: droop 2.6s calc(var(--i) * 70ms) ease-in forwards; }
+.shout.sad span { animation: sadin 2.6s ease forwards; color: var(--muted); }
+@keyframes sadin { 0% { opacity: 0; transform: translateY(-24px); } 14% { opacity: 1; transform: none; } 86% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes droop { 0%, 42% { transform: none; } 66% { transform: translateY(12px) rotate(9deg); } 100% { transform: translateY(70px) rotate(28deg); opacity: 0; } }
+.cloud { position: fixed; font-size: 80px; line-height: 1; pointer-events: none; z-index: 31; animation: cloud 3.2s ease forwards; }
+@keyframes cloud { 0% { transform: translate(-170%, -50%); opacity: 0; } 16% { transform: translate(-50%, -50%); opacity: 1; } 35% { transform: translate(-44%, -50%); } 55% { transform: translate(-56%, -50%); } 75% { transform: translate(-48%, -50%); opacity: 1; } 100% { transform: translate(-50%, -90%); opacity: 0; } }
+.balloon { position: fixed; left: 50%; top: 58%; pointer-events: none; z-index: 31; transform: translate(-50%, -50%); }
+.balloon span { display: block; font-size: min(24vh, 180px); line-height: 1; animation: deflate 2.4s cubic-bezier(.4, 0, .6, 1) forwards; }
+@keyframes deflate { 0% { transform: scale(.2); } 24% { transform: scale(1.25); } 32% { transform: scale(1.05) rotate(-6deg); } 44% { transform: translate(12vw, -6vh) rotate(50deg) scale(.85); } 56% { transform: translate(-14vw, -16vh) rotate(-70deg) scale(.65); } 68% { transform: translate(16vw, -26vh) rotate(130deg) scale(.5); } 80% { transform: translate(-9vw, -36vh) rotate(-80deg) scale(.35); } 100% { transform: translate(22vw, -64vh) rotate(220deg) scale(.1); opacity: 0; } }
+.hypeglow { position: fixed; inset: 0; pointer-events: none; z-index: 19; box-shadow: inset 0 0 70px 12px var(--pc); animation: glow .9s ease-in-out infinite alternate; }
+@keyframes glow { from { opacity: .3; } to { opacity: .95; } }
+@media (prefers-reduced-motion: reduce) {
+  .hypeglow, .c.hot, .roller.rolling .rdie, .d.spin svg, .shout.sad b i, .crown.bounce, .c.pop { animation: none; }
+  .shout b, .shout span { animation: fade 1.8s forwards; }
+  @keyframes fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+}
+</style>
+
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="10" fill="var(--c-red)"/><g fill="var(--c-red-ink)"><circle cx="12" cy="12" r="3.4"/><circle cx="28" cy="12" r="3.4"/><circle cx="20" cy="20" r="3.4"/><circle cx="12" cy="28" r="3.4"/><circle cx="28" cy="28" r="3.4"/></g></svg>
+      <h1>Henry Fivedice<span class="duo">Duo</span></h1>
+    </div>
+    <div class="status" id="status"></div>
+    <button class="iconbtn" id="settings" aria-label="Settings">⚙︎</button>
+  </header>
+  <div class="board" id="board" hidden></div>
+  <section class="tray" id="tray" hidden></section>
+  <div class="lobby" id="lobby" hidden></div>
+</div>
+<div id="sheet" hidden></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<script>
+/* ---------- where the game service lives ---------- */
+const API = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://fivedice-remote.WORKERS_SUBDOMAIN.workers.dev';
+const APP_URL = 'https://jonblyth.github.io/fivedice-remote/';
+const VAPID_PUBLIC = 'BK7ulaXgh9Vyo-TpgiZF62PoRZdSiC5RKGtRl4kieNQ5N4GNnehztABd3uULOzcMbdVA6YZC1GSRg30jdLEaK4c';
+
+/* ---------- rules ---------- */
+const COLORS = [['red','Red'],['blue','Blue'],['green','Green'],['yellow','Yellow'],['purple','Purple'],['orange','Orange'],['pink','Pink'],['teal','Teal']];
+const UPPER = [1,2,3,4,5,6].map((n, i) => ({ id: ['ones','twos','threes','fours','fives','sixes'][i], label: ['Ones','Twos','Threes','Fours','Fives','Sixes'][i], face: n, type: 'face', hint: `Add up the ${n}s` }));
+const LOWER = [
+  { id: 'three',  label: '3 of a kind',    short: '3 of a kind', type: 'sum',   hint: 'Total of all dice' },
+  { id: 'four',   label: '4 of a kind',    short: '4 of a kind', type: 'sum',   hint: 'Total of all dice' },
+  { id: 'full',   label: 'Full house',     short: 'Full house',  type: 'fixed', val: 25, hint: '3 + 2 of a kind · 25' },
+  { id: 'small',  label: 'Small straight', short: 'Sm straight', type: 'fixed', val: 30, hint: '4 in a row · 30' },
+  { id: 'large',  label: 'Large straight', short: 'Lg straight', type: 'fixed', val: 40, hint: '5 in a row · 40' },
+  { id: 'wowzer', label: 'Wowzer',         short: 'Wowzer',      type: 'fixed', val: 50, hint: 'Five of a kind' },
+  { id: 'chance', label: 'Chance',         short: 'Chance',      type: 'sum',   hint: 'Total of all dice' },
+];
+const CATS = [...UPPER, ...LOWER];
+const byId = Object.fromEntries(CATS.map(c => [c.id, c]));
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ME_KEY = 'fivedice-duo-me';
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pv = p => `--pc:var(--c-${p.color});--ps:var(--c-${p.color}-soft);--pi:var(--c-${p.color}-ink)`;
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pickOne = a => a[Math.floor(Math.random() * a.length)];
+const d6 = () => 1 + crypto.getRandomValues(new Uint32Array(1))[0] % 6;
+const PIPS = { 1: [[2,2]], 2: [[1,1],[3,3]], 3: [[1,1],[2,2],[3,3]], 4: [[1,1],[3,1],[1,3],[3,3]], 5: [[1,1],[3,1],[2,2],[1,3],[3,3]], 6: [[1,1],[3,1],[1,2],[3,2],[1,3],[3,3]] };
+const die = n => `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="18" height="18" rx="4.5" fill="var(--surface)" stroke="var(--muted)" stroke-width="1.4"/>${PIPS[n].map(([x, y]) => `<circle cx="${x * 5}" cy="${y * 5}" r="1.9" fill="var(--fg)"/>`).join('')}</svg>`;
+const bigDie = (n, held) => `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="18" height="18" rx="4" fill="${held ? 'var(--pc)' : 'var(--die)'}" stroke="${held ? 'var(--pc)' : 'var(--line)'}" stroke-width="1"/>${PIPS[n].map(([x, y]) => `<circle cx="${x * 5}" cy="${y * 5}" r="1.85" fill="${held ? 'var(--pi)' : 'var(--pip)'}"/>`).join('')}</svg>`;
+const rollDie = n => `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="18" height="18" rx="4.5" fill="var(--pc)"/>${PIPS[n].map(([x, y]) => `<circle cx="${x * 5}" cy="${y * 5}" r="1.9" fill="var(--pi)"/>`).join('')}</svg>`;
+const CROWN = cls => `<svg class="crown ${cls}" viewBox="0 0 26 20" aria-label="Leading"><path d="M2.5 17.5 1.5 5l6.5 5.5L13 1.5l5 9 6.5-5.5-1 12.5z" fill="var(--gold)" stroke="var(--gold-edge)" stroke-width="1.3" stroke-linejoin="round"/><circle cx="13" cy="12.5" r="1.8" fill="var(--c-red)"/></svg>`;
+
+/* ---------- scoring ---------- */
+const counts = d => { const c = [0, 0, 0, 0, 0, 0, 0]; d.forEach(x => c[x]++); return c; };
+const isWowzer = d => d.every(x => x === d[0]);
+// Score for a box from these dice. After a Wowzer of 50 (or a scratched one), another five of a kind is a "joker":
+// it fills Full house and the straights at full value.
+function scoreFor(c, d, p) {
+  const n = counts(d), sum = d.reduce((a, b) => a + b, 0), joker = isWowzer(d) && p.scores.wowzer != null;
+  const run = len => [1, 2, 3, 4, 5, 6].map(f => n[f] ? 1 : 0).join('').includes('1'.repeat(len));
+  switch (c.id) {
+    case 'three': return n.some(k => k >= 3) ? sum : 0;
+    case 'four': return n.some(k => k >= 4) ? sum : 0;
+    case 'full': return (n.includes(3) && n.includes(2)) || joker ? 25 : 0;
+    case 'small': return run(4) || joker ? 30 : 0;
+    case 'large': return run(5) || joker ? 40 : 0;
+    case 'wowzer': return isWowzer(d) ? 50 : 0;
+    case 'chance': return sum;
+    default: return n[c.face] * c.face;
+  }
+}
+function totals(p) {
+  const v = id => p.scores[id] ?? 0;
+  const up = UPPER.reduce((a, c) => a + v(c.id), 0);
+  const par = UPPER.reduce((a, c) => a + (p.scores[c.id] != null ? c.face * 3 : 0), 0);
+  const upFilled = UPPER.every(c => p.scores[c.id] != null);
+  const bonus = up >= 63 ? 35 : 0;
+  const low = LOWER.reduce((a, c) => a + v(c.id), 0);
+  return { up, par, upFilled, bonus, low, grand: up + bonus + low + p.wb * 100 };
+}
+const filled = p => CATS.filter(c => p.scores[c.id] != null).length;
+const finishedS = s => s.players.every(p => filled(p) === CATS.length);
+const finished = () => finishedS(state);
+function leadersS(s) { const T = s.players.map(totals), m = Math.max(...T.map(t => t.grand)); return m > 0 ? T.map((t, i) => t.grand === m ? i : -1).filter(i => i >= 0) : []; }
+const leaders = () => leadersS(state);
+
+/* ---------- shared game state ---------- */
+// Everything below lives on the server and is the same on both phones. `me` (code, seat, token) stays on this phone.
+const newMatch = bestOf => ({ bestOf, wins: {}, played: 0, first: null });
+const keepMatch = m => ({ bestOf: m.bestOf, wins: { ...m.wins }, played: m.played, first: m.first });
+const newRoll = (id = 0, dice = [1, 2, 3, 4, 5]) => ({ dice, held: [false, false, false, false, false], n: 0, id });
+function freshGame(s, match) {
+  s.players.forEach(p => { p.scores = {}; p.wb = 0; });
+  s.match = match;
+  s.turn = match.first == null ? 0 : (match.first + match.played) % 2;
+  s.roll = newRoll((s.roll?.id || 0) + 1, s.roll?.dice);
+  s.winners = []; s.last = null; s.game = (s.game || 0) + 1;
+}
+// Who goes first: both roll, highest wins, ties roll again. Worked out once and stored, so both phones show the same rolls.
+function makeRolloff() {
+  const rounds = []; let ids = [0, 1];
+  for (;;) {
+    const vals = [0, 0]; ids.forEach(i => { vals[i] = d6(); }); rounds.push({ ids, vals });
+    const max = Math.max(...ids.map(i => vals[i])), top = ids.filter(i => vals[i] === max);
+    if (top.length === 1) return { rounds, first: top[0], id: Date.now() + '-' + d6() };
+    ids = top;
+  }
+}
+
+let state = null, ver = 0, me = null, selected = null, lastCell = null, bounceCrown = -1;
+try { me = JSON.parse(localStorage.getItem(ME_KEY)); } catch (e) {}
+const saveMe = () => { try { me ? localStorage.setItem(ME_KEY, JSON.stringify(me)) : localStorage.removeItem(ME_KEY); } catch (e) {} };
+const seen = (k, set) => { try { if (set) localStorage.setItem('fivedice-duo-seen-' + k, '1'); return localStorage.getItem('fivedice-duo-seen-' + k) === '1'; } catch (e) { return false; } };
+
+/* ---------- talking to the service ---------- */
+async function api(path, body) {
+  let r;
+  try { r = await fetch(API + path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+  catch (e) { const err = new Error('Can’t reach the game server. Check your connection.'); err.status = 0; throw err; }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { const err = new Error(d.error || 'Something went wrong'); err.status = r.status; err.data = d; throw err; }
+  return d;
+}
+
+// Change the shared game: apply it here straight away, then send it. If the other phone got there first, take theirs.
+let queue = Promise.resolve(), pending = 0, held = null;
+function commit(mutate, notify) {
+  const prev = state, next = structuredClone(state);
+  mutate(next);
+  const note = notify ? notify(next) : null;
+  apply(next, null, prev);
+  pending++;
+  queue = queue.then(async () => {
+    try { const r = await api(`/api/games/${me.code}/update`, { token: me.token, v: ver, state: next, notify: note }); ver = r.v; }
+    catch (e) {
+      if (e.status === 409 && e.data && e.data.state) { held = null; apply(e.data.state, e.data.v, state); toast(`${other()?.name || 'The other phone'} got there first, so the game has been updated.`); }
+      else if (e.status === 403 || e.status === 404) { toast('This game isn’t available any more.'); }
+      else { toast(e.message); refresh(); }
+    } finally {
+      if (--pending === 0 && held && held.v > ver) { const h = held; held = null; apply(h.state, h.v, state); }
+    }
+  });
+}
+function incoming(d) {
+  if (!d || !d.state || d.v <= ver) return;
+  if (pending) { held = d; return; }
+  apply(d.state, d.v, state);
+}
+async function refresh() {
+  if (!me) return;
+  try { const d = await api(`/api/games/${me.code}`); if (d.v > ver && !pending) apply(d.state, d.v, state); }
+  catch (e) { if (e.status === 404) { toast('That game has gone.'); leave(); } }
+}
+
+let ws = null, pingTimer = null, retryTimer = null, live = false;
+function connect() {
+  if (!me || document.hidden) return;
+  disconnect();
+  const s = new WebSocket(API.replace(/^http/, 'ws') + `/api/games/${me.code}/ws?token=${me.token}`);
+  ws = s;
+  s.onopen = () => { live = true; paintStatus(); };
+  s.onmessage = e => { if (e.data === 'pong') return; try { incoming(JSON.parse(e.data)); } catch (err) {} };
+  s.onclose = () => { if (ws !== s) return; ws = null; live = false; paintStatus(); clearInterval(pingTimer); if (!document.hidden) retryTimer = setTimeout(connect, 2500); };
+  pingTimer = setInterval(() => { if (s.readyState === 1) s.send('ping'); }, 20000);
+}
+function disconnect() {
+  clearInterval(pingTimer); clearTimeout(retryTimer);
+  if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) {} }
+  live = false;
+}
+
+/* ---------- reacting to changes (on both phones) ---------- */
+function apply(next, v, prev) {
+  if (state) prevHeld = [...state.roll.held];
+  state = next;
+  if (v != null) ver = v;
+  if (prev && next.roll.id !== prev.roll.id) selected = null;
+  if (prev && next.turn !== prev.turn) selected = null;
+  render();
+  if (!prev) return;
+  if (next.game !== prev.game) closeSheet();
+  if (next.roll.id !== prev.roll.id && next.roll.n > prev.roll.n) animateRoll(next.roll);
+  if (next.rolloff && next.rolloff.id !== prev.rolloff?.id) showRolloff();
+  const L = next.last;
+  if (L && L.id !== prev.last?.id && next.game === prev.game) {
+    lastCell = `${L.p}:${L.c}`;
+    const before = totals(prev.players[L.p]), after = totals(next.players[L.p]), p = next.players[L.p];
+    const lb = leadersS(prev), la = leadersS(next);
+    if (la.length === 1 && la[0] === L.p && !(lb.length === 1 && lb[0] === L.p)) bounceCrown = L.p;
+    render();
+    if (finishedS(next)) {
+      seen(`${me.code}-${next.game}`, true);
+      const w = la.map(i => next.players[i]);
+      party(3, w[0] || p, w.length > 1 ? 'It’s a tie!' : `${w[0].name} wins!`, '', ['🏆', '👑', '🎉']);
+      setTimeout(showResults, calm ? 400 : 2300);
+    } else if (L.wb) party(3, p, 'Wowzer again!', '+100 bonus', ['🤯', '🎲', '✨', '💯']);
+    else cheer(p, byId[L.c], L.v, before, after);
+  }
+}
+
+/* ---------- render ---------- */
+const myTurn = () => !!state && !!me && state.joined[1] && !finished() && state.turn === me.seat;
+const other = () => state && me ? state.players[1 - me.seat] : null;
+let hypeKey = '', hypePhrase = '';
+function render() {
+  const app = document.getElementById('app'), board = document.getElementById('board'), tray = document.getElementById('tray'), lobby = document.getElementById('lobby');
+  const inGame = !!(me && state);
+  app.classList.toggle('lobbying', !inGame);
+  board.hidden = tray.hidden = !inGame; lobby.hidden = inGame;
+  paintStatus();
+  if (!inGame) { stopHype(); hypeKey = ''; return renderLobby(); }
+
+  const P = state.players, done = finished(), T = P.map(totals), lead = leaders(), ms = matchStatus(), bo = state.match.bestOf;
+  const isCur = i => !done && state.joined[1] && i === state.turn;
+  const hype = hypeCheck(), hkey = hype ? `${state.game}:${hype.i}:${hype.c.id}` : '';
+  if (hkey !== hypeKey) { stopHype(); hypeKey = hkey; if (hype) { hypePhrase = pickOne(['YOU CAN DO IT!', 'GO FOR IT!']); startHype(hype); } }
+
+  board.classList.toggle('done', done);
+  const mine = myTurn() && state.roll.n > 0;
+  const cell = (i, c) => {
+    const s = P[i].scores[c.id], pick = mine && i === me.seat && s == null;
+    const pop = lastCell === `${i}:${c.id}` ? 'pop' : '', hot = hype && hype.i === i && hype.c.id === c.id ? 'hot' : '';
+    if (s != null) return `<div class="c ${isCur(i) ? 'cur' : ''} ${s === 0 ? 'zero' : ''} ${pop}" style="${pv(P[i])}">${s}</div>`;
+    if (!pick) return `<div class="c ${isCur(i) ? 'cur' : ''} ${hot}" style="${pv(P[i])}">${hot ? '🤞' : ''}</div>`;
+    const v = scoreFor(c, state.roll.dice, P[i]);
+    return `<button class="c cur opt ${v ? '' : 'nil'} ${selected === c.id ? 'sel' : ''} ${hot}" style="${pv(P[i])}" data-c="${c.id}" aria-label="${c.label}: ${v}">${v}</button>`;
+  };
+  const lab = (title, hint, icon = '', extra = '') => `<div class="lab ${extra}">${icon}<span>${title}${hint ? `<i>${hint}</i>` : ''}</span></div>`;
+  let h = `<div class="lab head"></div>` + P.map((p, i) => {
+    const waiting = i === 1 && !state.joined[1];
+    const pips = bo > 1 ? `<span class="pips">${Array.from({ length: ms.need }, (_, k) => `<i class="${k < ms.w[i] ? 'on' : ''}"></i>`).join('')}</span>` : '';
+    return `<div class="head"><div class="pn ${isCur(i) ? 'cur' : ''} ${waiting ? 'waiting' : ''}" style="${pv(p)}"><span class="nm">${esc(waiting ? 'Waiting…' : p.name)}${me.seat === i ? ' (you)' : ''}</span><span class="tl">${lead.includes(i) ? CROWN(bounceCrown === i ? 'bounce' : '') : ''}${T[i].grand}</span>${pips || `<small>${isCur(i) ? '★ turn' : filled(p) + '/13'}</small>`}</div></div>`;
+  }).join('');
+  for (const c of UPPER) h += lab(c.label, '', die(c.face)) + P.map((_, i) => cell(i, c)).join('');
+  h += lab('Upper total', 'Par is 3 of each', '', 'tot') + T.map((t, i) => { const d = t.up - t.par; return `<div class="c sum ${isCur(i) ? 'cur' : ''}" style="${pv(P[i])}">${t.up}${t.par ? `<small class="${d >= 0 ? 'ahead' : ''}">${d >= 0 ? '+' : '−'}${Math.abs(d)} par</small>` : ''}</div>`; }).join('');
+  h += lab('Bonus', '35 for 63+', '', 'tot brk') + T.map((t, i) => `<div class="c sum brk ${isCur(i) ? 'cur' : ''}" style="${pv(P[i])}">${t.bonus ? '<span class="earned">35</span>' : t.upFilled ? '0' : `<small>needs ${63 - t.up}</small>`}</div>`).join('');
+  for (const c of LOWER) h += lab(c.id === 'wowzer' ? 'Wowzer<span class="wowtag">50</span>' : c.short, c.hint) + P.map((_, i) => cell(i, c)).join('');
+  h += lab('Wowzer bonus', '+100 each', '', 'last tot') + P.map((p, i) => `<div class="c sum last ${isCur(i) ? 'cur' : ''}" style="${pv(p)}">${p.wb ? `<span class="earned">${p.wb * 100}</span>` : ''}</div>`).join('');
+  board.innerHTML = h;
+  lastCell = null; bounceCrown = -1;
+  renderTray();
+}
+
+function renderTray() {
+  const tray = document.getElementById('tray'), P = state.players, r = state.roll, opp = other();
+  const bell = bellHtml();
+  if (!state.joined[1]) {
+    tray.style.cssText = pv(P[me.seat]);
+    tray.innerHTML = `<div class="msg">Send this code to your opponent</div><div class="code">${me.code}</div>
+      <p class="note">They open Henry Fivedice Duo on their phone, tap Join a game and type it in.</p>
+      <div class="row"><button class="btn primary" id="share">Share invite</button></div>${bell}`;
+    document.getElementById('share').onclick = share;
+    return wireBell();
+  }
+  if (finished()) {
+    tray.style.cssText = pv(P[leaders()[0] ?? 0]);
+    tray.innerHTML = `<div class="msg">Game over</div><div class="row"><button class="btn primary big" id="res">See results</button></div>${bell}`;
+    document.getElementById('res').onclick = showResults;
+    return wireBell();
+  }
+  const roller = P[state.turn], mine = myTurn();
+  tray.style.cssText = pv(roller);
+  const canHold = mine && r.n > 0 && r.n < 3;
+  const dice = `<div class="dice">${r.dice.map((v, k) => `<button class="d ${r.held[k] ? 'held' : ''} ${r.n === 0 ? 'idle' : ''}" data-d="${k}" ${canHold ? '' : 'aria-disabled="true"'} aria-label="Die showing ${v}${r.held[k] ? ', held' : ''}">${bigDie(v, r.held[k] && r.n > 0)}</button>`).join('')}</div>`;
+  let msg, buttons = '';
+  if (mine) {
+    msg = r.n === 0 ? `Your turn! <small>Roll the dice</small>` : r.n < 3 ? `Roll ${r.n} of 3 <small>· tap dice to hold, or pick a box</small>` : `Last roll <small>· pick a box to score</small>`;
+    if (selected) {
+      const v = scoreFor(byId[selected], r.dice, P[me.seat]);
+      buttons = `${r.n < 3 ? `<button class="btn big" id="roll">Roll again</button>` : ''}<button class="btn primary big" id="score">${v ? `Score ${v}` : 'Scratch'} · ${byId[selected].short || byId[selected].label}</button>`;
+    } else buttons = `<button class="btn primary big" id="roll" ${r.n >= 3 ? 'disabled' : ''}>${r.n === 0 ? 'Roll' : r.n < 3 ? `Roll again (${3 - r.n} left)` : 'Pick a box'}</button>`;
+  } else {
+    msg = r.n === 0 ? `${esc(roller.name)}’s turn <small>· waiting for them to roll</small>` : `${esc(roller.name)} is rolling <small>· roll ${r.n} of 3</small>`;
+  }
+  tray.innerHTML = `<div class="msg">${msg}</div>${dice}${buttons ? `<div class="row">${buttons}</div>` : ''}${bell}`;
+  const rb = document.getElementById('roll'); if (rb) rb.onclick = roll;
+  const sb = document.getElementById('score'); if (sb) sb.onclick = scoreIt;
+  wireBell();
+}
+
+function paintStatus() {
+  const el = document.getElementById('status');
+  if (!me || !state) { el.innerHTML = ''; return; }
+  const ms = matchStatus(), bo = state.match.bestOf, round = Math.min(13, Math.min(...state.players.map(filled)) + 1);
+  el.innerHTML = `<span class="live ${live ? 'on' : ''}" title="${live ? 'Live' : 'Reconnecting'}"></span>${bo > 1 ? `Best of ${bo} · game ${ms.game}<br>` : ''}${finished() ? 'Game over' : `Turn ${round} of 13`}`;
+}
+
+/* ---------- your turn ---------- */
+function roll() {
+  if (!myTurn() || state.roll.n >= 3) return;
+  selected = null;
+  commit(s => { const r = s.roll; r.dice = r.dice.map((v, k) => r.n > 0 && r.held[k] ? v : d6()); r.n++; r.id++; if (r.n >= 3) r.held = r.held.map(() => false); });
+}
+function toggleHold(k) {
+  if (!myTurn() || state.roll.n === 0 || state.roll.n >= 3) return;
+  commit(s => { s.roll.held[k] = !s.roll.held[k]; });
+}
+function scoreIt() {
+  if (!myTurn() || !selected) return;
+  const cid = selected, pi = me.seat, c = byId[cid];
+  selected = null;
+  commit(s => {
+    const p = s.players[pi], d = s.roll.dice, v = scoreFor(c, d, p);
+    const bonus = isWowzer(d) && p.scores.wowzer === 50;
+    p.scores[cid] = v; if (bonus) p.wb++;
+    s.last = { p: pi, c: cid, v, wb: bonus, id: (s.last?.id || 0) + 1 };
+    s.roll = newRoll(s.roll.id + 1, d);
+    if (finishedS(s)) {
+      const w = leadersS(s).map(i => s.players[i].name);
+      s.winners = w;
+      w.forEach(n => { s.record[n] = (s.record[n] || 0) + 1; s.match.wins[n] = (s.match.wins[n] || 0) + 1; });
+      s.match.played++;
+    } else s.turn = 1 - pi;
+  }, s => {
+    const name = s.players[pi].name, v = s.players[pi].scores[cid];
+    if (finishedS(s)) {
+      const T = s.players.map(totals), w = s.winners;
+      return { seat: 1 - pi, title: 'Game over', body: `${w.length > 1 ? 'It’s a tie' : w[0] + ' wins'}, ${T[0].grand}–${T[1].grand}.` };
+    }
+    return { seat: 1 - pi, title: 'It’s Your Turn!', body: `${name} scored ${v} in ${c.label}.` };
+  });
+}
+
+/* ---------- dice animation ---------- */
+function animateRoll(r) {
+  sfx.rattle();
+  if (calm) return;
+  const els = [...document.querySelectorAll('.d')];
+  const moving = r.dice.map((_, k) => !(r.n > 1 && prevHeld[k]));
+  els.forEach((el, k) => { if (moving[k]) el.classList.add('spin'); });
+  let t = 0;
+  const iv = setInterval(() => {
+    t++;
+    els.forEach((el, k) => { if (moving[k] && el.isConnected) el.innerHTML = bigDie(d6(), false); });
+    if (t >= 6) { clearInterval(iv); renderTray(); }
+  }, 85);
+}
+let prevHeld = [false, false, false, false, false];
+
+/* ---------- lobby: start or join ---------- */
+let lobbyForm = { name: '', color: 'red', bestOf: 1, code: '', joinName: '', joinColor: 'blue', err: '' };
+try { lobbyForm.code = (new URLSearchParams(location.search).get('join') || '').toUpperCase().slice(0, 6); } catch (e) {}
+try { const saved = JSON.parse(localStorage.getItem('fivedice-duo-profile')); if (saved) { lobbyForm.name = lobbyForm.joinName = saved.name; lobbyForm.color = lobbyForm.joinColor = saved.color; } } catch (e) {}
+const swatches = (group, chosen, taken) => `<div class="swatches">${COLORS.map(([id, name]) => `<button class="sw" style="--pc:var(--c-${id})" data-g="${group}" data-color="${id}" aria-label="${name}" aria-pressed="${id === chosen}" ${id === taken ? 'disabled' : ''}></button>`).join('')}</div>`;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+function renderLobby() {
+  const f = lobbyForm, lobby = document.getElementById('lobby');
+  if (me && !state) { lobby.innerHTML = '<p class="note" style="padding:40px 0">Loading your game…</p>'; return; }
+  const install = isIOS() && !standalone()
+    ? `<div class="card" style="${pv({ color: 'yellow' })}"><h2>First, add it to your Home Screen</h2><p>Notifications only work from the Home Screen app. In Safari, tap the Share button, then <b>Add to Home Screen</b>, and open Henry Fivedice Duo from there.</p></div>` : '';
+  lobby.innerHTML = `<div class="hello"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="10" fill="var(--c-red)"/><g fill="var(--c-red-ink)"><circle cx="12" cy="12" r="3.4"/><circle cx="28" cy="12" r="3.4"/><circle cx="20" cy="20" r="3.4"/><circle cx="12" cy="28" r="3.4"/><circle cx="28" cy="28" r="3.4"/></g></svg><h2>Play from anywhere</h2><p>Two phones, one game, real dice rolls.</p></div>
+    ${install}
+    ${f.err ? `<p class="err">${esc(f.err)}</p>` : ''}
+    <section class="card" style="${pv({ color: f.joinColor })}"><h2>Join a game</h2><p>Type the code your opponent sent you.</p>
+      <input type="text" class="codein" id="jcode" value="${esc(f.code)}" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Game code">
+      <input type="text" id="jname" value="${esc(f.joinName)}" placeholder="Your name" autocomplete="off" aria-label="Your name">
+      ${swatches('j', f.joinColor)}
+      <button class="btn primary big" id="join">Join game</button></section>
+    <section class="card" style="${pv({ color: f.color })}"><h2>Start a game</h2><p>You’ll get a code to send your opponent.</p>
+      <input type="text" id="sname" value="${esc(f.name)}" placeholder="Your name" autocomplete="off" aria-label="Your name">
+      ${swatches('s', f.color)}
+      <div class="seg">${[1, 3, 5, 7].map(b => `<button class="opt ${b === f.bestOf ? 'sel' : ''}" data-b="${b}">${b === 1 ? 'Single' : 'Best of ' + b}<small>${b === 1 ? 'one game' : `first to ${Math.ceil(b / 2)}`}</small></button>`).join('')}</div>
+      <button class="btn primary big" id="create">Start game</button></section>`;
+  const grab = () => { f.code = document.getElementById('jcode').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); f.joinName = document.getElementById('jname').value; f.name = document.getElementById('sname').value; };
+  lobby.querySelectorAll('.sw').forEach(b => b.onclick = () => { grab(); if (b.dataset.g === 'j') f.joinColor = b.dataset.color; else f.color = b.dataset.color; renderLobby(); });
+  lobby.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { grab(); f.bestOf = +b.dataset.b; renderLobby(); });
+  document.getElementById('create').onclick = e => { grab(); createGame(e.target); };
+  document.getElementById('join').onclick = e => { grab(); joinGame(e.target); };
+}
+const remember = (name, color) => { try { localStorage.setItem('fivedice-duo-profile', JSON.stringify({ name, color })); } catch (e) {} };
+
+async function createGame(btn) {
+  const f = lobbyForm, name = f.name.trim() || 'Player 1';
+  remember(name, f.color);
+  const s = {
+    players: [{ name, color: f.color, scores: {}, wb: 0 }, { name: 'Player 2', color: f.color === 'blue' ? 'red' : 'blue', scores: {}, wb: 0 }],
+    joined: [true, false], record: {}, rolloff: null,
+  };
+  freshGame(s, newMatch(f.bestOf));
+  btn.disabled = true; btn.textContent = 'Starting…';
+  try {
+    const d = await api('/api/games', { state: s });
+    me = { code: d.code, seat: 0, token: d.token }; saveMe(); f.err = '';
+    ver = d.v; state = d.state; render(); connect(); syncPush();
+  } catch (e) { f.err = e.message; renderLobby(); }
+}
+
+async function joinGame(btn) {
+  const f = lobbyForm, code = f.code, name = f.joinName.trim() || 'Player 2';
+  if (code.length !== 6) { f.err = 'Game codes are 6 letters and numbers.'; return renderLobby(); }
+  remember(name, f.joinColor);
+  btn.disabled = true; btn.textContent = 'Joining…';
+  try {
+    const d = await api(`/api/games/${code}`);
+    if (d.seats[1]) throw new Error('That game already has two players.');
+    const s = d.state, host = s.players[0];
+    s.players[1] = { name, color: f.joinColor === host.color ? COLORS.map(c => c[0]).find(c => c !== host.color) : f.joinColor, scores: {}, wb: 0 };
+    s.joined[1] = true;
+    const ro = makeRolloff();
+    s.rolloff = ro; s.match.first = ro.first; s.turn = ro.first;
+    const first = s.players[ro.first].name;
+    const notify = { seat: 0, title: ro.first === 0 ? 'It’s Your Turn!' : `${name} joined!`, body: `${name} joined your game. ${ro.first === 0 ? 'You won the roll, so you go first.' : `${first} won the roll and goes first.`}` };
+    const r = await api(`/api/games/${code}/join`, { v: d.v, state: s, notify });
+    me = { code, seat: r.seat, token: r.token }; saveMe(); f.err = '';
+    ver = r.v; state = r.state; render(); connect(); syncPush(); showRolloff();
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  } catch (e) { f.err = e.status === 404 ? 'No game with that code. Check it and try again.' : e.message; renderLobby(); }
+}
+
+function share() {
+  const text = `Play Henry Fivedice with me! Open the app, tap Join a game and enter ${me.code}.`;
+  const url = APP_URL + '?join=' + me.code;
+  if (navigator.share) navigator.share({ title: 'Henry Fivedice', text, url }).catch(() => {});
+  else navigator.clipboard?.writeText(`${text} ${url}`).then(() => toast('Invite copied'), () => toast(`Code: ${me.code}`));
+}
+
+function leave() { disconnect(); stopHype(); me = null; saveMe(); state = null; ver = 0; closeSheet(); render(); }
+
+/* ---------- notifications ---------- */
+const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushOn = () => pushOK() && Notification.permission === 'granted' && pushSubscribed;
+let pushSubscribed = false, swReg = null;
+function bellHtml() {
+  if (!me) return '';
+  if (isIOS() && !standalone()) return `<div class="bell"><span>🔔 Add to your Home Screen to get “It’s Your Turn!” notifications.</span></div>`;
+  if (!pushOK() || pushOn() || Notification.permission === 'denied') return '';
+  return `<div class="bell"><span>🔔 Get a notification when it’s your turn</span><button class="btn primary" id="bell">Turn on</button></div>`;
+}
+function wireBell() { const b = document.getElementById('bell'); if (b) b.onclick = enablePush; }
+async function enablePush() {
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { toast('Notifications are off. You can turn them on in Settings › Notifications.'); return render(); }
+    await syncPush(true);
+    toast('Notifications on. You’ll hear when it’s your turn.');
+  } catch (e) { toast('Couldn’t turn on notifications: ' + e.message); }
+  render();
+}
+async function syncPush(create) {
+  if (!me || !pushOK() || Notification.permission !== 'granted') return;
+  try {
+    swReg = swReg || await navigator.serviceWorker.ready;
+    let sub = await swReg.pushManager.getSubscription();
+    if (!sub && create) {
+      const b64 = VAPID_PUBLIC.replace(/-/g, '+').replace(/_/g, '/'), key = Uint8Array.from(atob(b64 + '='.repeat((4 - b64.length % 4) % 4)), c => c.charCodeAt(0));
+      sub = await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    }
+    if (!sub) return;
+    await api(`/api/games/${me.code}/subscribe`, { token: me.token, sub: sub.toJSON() });
+    pushSubscribed = true; render();
+  } catch (e) { if (create) throw e; }
+}
+async function testPush() {
+  try { const r = await api(`/api/games/${me.code}/test`, { token: me.token }); toast(r.status >= 200 && r.status < 300 ? 'Sent. Lock your phone to see it.' : `The notification service said ${r.status}.`); }
+  catch (e) { toast(e.message); }
+}
+
+/* ---------- sheets ---------- */
+const sheet = document.getElementById('sheet');
+function openSheet(html, p) {
+  sheet.innerHTML = `<div class="scrim" data-close><div class="panel" role="dialog" aria-modal="true" style="${p ? pv(p) : ''}">${html}</div></div>`;
+  sheet.hidden = false;
+}
+function closeSheet() { sheet.hidden = true; sheet.innerHTML = ''; }
+sheet.addEventListener('click', e => { if (e.target.hasAttribute('data-close')) closeSheet(); });
+let toastTimer = null;
+function toast(msg) {
+  document.querySelector('.toast')?.remove(); clearTimeout(toastTimer);
+  const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; document.body.append(el);
+  toastTimer = setTimeout(() => el.remove(), 3500);
+}
+
+function matchStatus() {
+  const m = state.match, P = state.players, need = Math.ceil(m.bestOf / 2);
+  const w = P.map(p => m.wins[p.name] || 0), max = Math.max(...w);
+  const decided = max >= need || m.played >= m.bestOf;
+  return { need, w, decided, winners: decided ? P.filter((_, i) => w[i] === max) : [], game: m.played + (finished() ? 0 : 1) };
+}
+const matchScore = ms => state.players.map((p, i) => `${p.name} ${ms.w[i]}`).join(' – ');
+
+function showResults() {
+  if (!state || !finished()) return;
+  const P = state.players, ranked = P.map(p => ({ p, t: totals(p).grand })).sort((a, b) => b.t - a.t);
+  const ms = matchStatus(), bo = state.match.bestOf, matchOver = bo > 1 && ms.decided;
+  const rec = P.map(p => `${esc(p.name)} ${state.record[p.name] || 0}`).join(' · ');
+  const head = matchOver
+    ? `<h2>${esc(ms.winners.map(p => p.name).join(' & '))} ${ms.winners.length > 1 ? 'tie the match' : 'wins the match!'}</h2><p>Best of ${bo} · ${esc(matchScore(ms))}</p>`
+    : `<h2>Game over</h2><p>${bo > 1 ? `Best of ${bo} · ${esc(matchScore(ms))}` : `All-time wins: ${rec}`}</p>`;
+  const label = bo === 1 ? 'Play again' : matchOver ? 'New match' : 'Next game';
+  openSheet(`<div>${head}</div>
+    <div class="rank">${ranked.map((r, i) => `<div style="${pv(r.p)}">${i === 0 ? CROWN('') : ''}<span>${esc(r.p.name)}</span><b>${r.t}</b></div>`).join('')}</div>
+    <div class="row"><button class="btn" data-close>See scorecard</button><button class="btn primary" id="again">${label}</button></div>`, (matchOver ? ms.winners[0] : null) || ranked[0].p);
+  document.getElementById('again').onclick = () => { closeSheet(); nextGame(ms.decided); };
+  if (matchOver && !seen(`${me.code}-match-${state.game}`)) { seen(`${me.code}-match-${state.game}`, true); party(3, ms.winners[0], 'MATCH WON!', matchScore(ms), ['🏆', '👑', '🥇', '🎉']); }
+}
+
+function nextGame(newOne, bestOf) {
+  commit(s => {
+    if (newOne) { const ro = makeRolloff(); freshGame(s, { ...newMatch(bestOf || s.match.bestOf), first: ro.first }); s.rolloff = ro; s.turn = ro.first; }
+    else freshGame(s, keepMatch(s.match));
+  }, s => s.turn !== me.seat ? { seat: s.turn, title: 'It’s Your Turn!', body: newOne ? `New match! ${s.players[s.turn].name} won the roll and goes first.` : 'A new game has started and you go first.' } : null);
+}
+
+function showRolloff() {
+  const ro = state.rolloff;
+  if (!ro || seen('ro-' + ro.id)) return;
+  seen('ro-' + ro.id, true);
+  const P = state.players, timers = [];
+  openSheet(`<div><h2>Who goes first?</h2><p id="ro-msg">Rolling…</p></div>
+    <div class="rollers">${P.map((p, i) => `<div class="roller" style="${pv(p)}" data-r="${i}"><span class="rdie" id="rd-${i}">${rollDie(1 + i)}</span><span>${esc(p.name)}</span></div>`).join('')}</div>
+    <div class="row"><button class="btn primary" id="ro-go" disabled>Let’s go</button></div>`, P[0]);
+  sheet.querySelector('.scrim').removeAttribute('data-close');
+  const msg = document.getElementById('ro-msg'), go = document.getElementById('ro-go'), panel = sheet.querySelector('.panel');
+  const card = i => sheet.querySelector(`[data-r="${i}"]`), face = (i, v) => { const el = document.getElementById('rd-' + i); if (el) el.innerHTML = rollDie(v); };
+  const done = () => { timers.forEach(t => clearTimeout(t)); timers.length = 0; };
+  go.onclick = () => { done(); closeSheet(); };
+  const step = k => {
+    const rd = ro.rounds[k], ids = rd.ids;
+    P.forEach((_, j) => { card(j).classList.remove('win'); card(j).classList.toggle('out', !ids.includes(j)); card(j).classList.toggle('rolling', ids.includes(j)); });
+    msg.textContent = k ? 'Rolling again…' : 'Rolling…';
+    sfx.rattle();
+    const iv = setInterval(() => ids.forEach(i => face(i, d6())), 80); timers.push(iv);
+    timers.push(setTimeout(() => {
+      clearInterval(iv);
+      ids.forEach(i => { face(i, rd.vals[i]); card(i).classList.remove('rolling'); });
+      if (k + 1 < ro.rounds.length) { msg.textContent = `Tie on ${rd.vals[ids[0]]}! Rolling again…`; timers.push(setTimeout(() => step(k + 1), 1100)); return; }
+      const w = ro.first;
+      P.forEach((_, j) => { card(j).classList.toggle('win', j === w); card(j).classList.toggle('out', j !== w); });
+      panel.style.cssText = pv(P[w]);
+      msg.textContent = w === me.seat ? 'You go first!' : `${P[w].name} goes first!`;
+      go.disabled = false; sfx.chime();
+    }, calm ? 300 : 1200));
+  };
+  step(0);
+}
+
+function settings() {
+  const P = state ? state.players : null, mine = P ? P[me.seat] : null;
+  let name = mine ? mine.name : '', color = mine ? mine.color : 'red', bestOf = state ? state.match.bestOf : 1, confirmLeave = false, confirmMatch = false;
+  const draw = () => {
+    const notif = !pushOK() ? (isIOS() && !standalone() ? 'Add the app to your Home Screen to get notifications.' : 'This browser can’t show notifications.')
+      : Notification.permission === 'denied' ? 'Notifications are blocked. Turn them on in the iPhone’s Settings › Notifications.'
+      : pushOn() ? 'On for this phone.' : 'Off.';
+    openSheet(`<div><h2>Settings</h2>${me ? `<p>Game code <b>${me.code}</b></p>` : ''}</div>
+      ${me && state ? `<div class="lbl">You</div>
+      <input type="text" id="st-name" value="${esc(name)}" autocomplete="off" aria-label="Your name">
+      ${swatches('me', color, P[1 - me.seat].color)}
+      <button class="btn" id="st-save">Save name and colour</button>
+      <div class="lbl">Notifications</div><p style="margin:-4px 0 0">${notif}</p>
+      <div class="row">${pushOK() && Notification.permission !== 'denied' && !pushOn() ? '<button class="btn primary" id="st-bell">Turn on notifications</button>' : ''}${pushOn() ? '<button class="btn" id="st-test">Send a test notification</button>' : ''}</div>
+      <div class="lbl">Match</div>
+      <div class="seg">${[1, 3, 5, 7].map(b => `<button class="opt ${b === bestOf ? 'sel' : ''}" data-b="${b}">${b === 1 ? 'Single' : 'Best of ' + b}</button>`).join('')}</div>
+      <button class="btn ${confirmMatch ? 'primary' : ''}" id="st-match">${confirmMatch ? 'Tap again: this game won’t count' : 'Start a new match'}</button>` : ''}
+      <div class="lbl">Appearance</div>
+      <div class="seg">${['auto', 'light', 'dark'].map(t => `<button class="opt ${t === theme ? 'sel' : ''}" data-t="${t}">${{ auto: 'Auto', light: '☀︎ Light', dark: '☾ Dark' }[t]}</button>`).join('')}</div>
+      <div class="lbl">Sound effects</div>
+      <div class="seg"><button class="opt ${soundOn ? 'sel' : ''}" data-snd="1">🔊 On</button><button class="opt ${soundOn ? '' : 'sel'}" data-snd="0">🔇 Off</button></div>
+      ${me ? `<button class="btn" id="st-leave">${confirmLeave ? 'Tap again to leave this game on this phone' : 'Leave this game'}</button>` : ''}
+      <button class="btn" data-close>Done</button>`, mine || { color: 'red' });
+    const grabName = () => { const el = document.getElementById('st-name'); if (el) name = el.value; };
+    sheet.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { grabName(); setTheme(b.dataset.t); draw(); });
+    sheet.querySelectorAll('[data-snd]').forEach(b => b.onclick = () => { grabName(); setSound(b.dataset.snd === '1'); draw(); });
+    sheet.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { grabName(); bestOf = +b.dataset.b; draw(); });
+    sheet.querySelectorAll('[data-g="me"]').forEach(b => b.onclick = () => { grabName(); color = b.dataset.color; draw(); });
+    const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+    on('st-save', () => {
+      grabName(); const n = name.trim() || mine.name, old = mine.name;
+      remember(n, color);
+      commit(s => {
+        const p = s.players[me.seat];
+        for (const bag of [s.record, s.match.wins]) if (n !== old && bag[old] != null && bag[n] == null) { bag[n] = bag[old]; delete bag[old]; }
+        s.winners = (s.winners || []).map(w => w === old ? n : w);
+        p.name = n; p.color = color;
+      });
+      closeSheet();
+    });
+    on('st-bell', async () => { grabName(); await enablePush(); draw(); });
+    on('st-test', testPush);
+    on('st-match', () => { grabName(); if (!confirmMatch) { confirmMatch = true; return draw(); } closeSheet(); nextGame(true, bestOf); });
+    on('st-leave', () => { grabName(); if (!confirmLeave) { confirmLeave = true; return draw(); } leave(); });
+  };
+  draw();
+}
+
+document.getElementById('board').addEventListener('click', e => {
+  const c = e.target.closest('[data-c]'); if (!c || !myTurn()) return;
+  if (selected === c.dataset.c) return scoreIt();
+  selected = c.dataset.c; render();
+});
+document.getElementById('tray').addEventListener('click', e => {
+  const d = e.target.closest('[data-d]'); if (d && !d.hasAttribute('aria-disabled')) toggleHold(+d.dataset.d);
+});
+document.getElementById('settings').onclick = settings;
+
+/* ---------- celebrations (from Henry Fivedice) ---------- */
+function cheer(p, c, v, before, after) {
+  const bonusNow = !before.bonus && after.bonus;
+  let tier = 0, title = '', sub = '', emoji;
+  if (c.id === 'wowzer' && v === 50) { tier = 3; title = 'WOWZER!'; sub = '+50'; emoji = ['🤩', '🎲', '⭐', '💥']; }
+  else if (c.id === 'wowzer' && v === 0) { return boo(p, 'Nooooo!', 'Wowzer scratched', true); }
+  else if (c.type === 'face' && v >= 4 * c.face) { const k = v / c.face; tier = k === 5 ? 3 : 2; title = `${k === 5 ? 'Five' : 'Four'} ${c.label.toLowerCase()}!`; }
+  else if (c.id === 'four' && v > 0) { tier = 2; title = 'Four of a kind!'; }
+  else if (c.id === 'large' && v) { tier = 2; title = 'Large straight!'; }
+  else if (c.id === 'full' && v) { tier = 1; title = 'Full house!'; }
+  else if (c.id === 'small' && v) { tier = 1; title = 'Small straight!'; }
+  else if ((c.id === 'three' || c.id === 'chance') && v >= 25) { tier = 1; title = 'Big roll!'; }
+  if (bonusNow) { if (tier) sub = '+35 upper bonus!'; else { tier = 2; title = 'Upper bonus!'; sub = '+35'; } }
+  if (tier) return party(tier, p, title, sub, emoji);
+  const missedBonus = after.upFilled && !before.upFilled && !after.bonus;
+  if (missedBonus) boo(p, 'So close…', `Upper bonus missed by ${63 - after.up}`);
+  else if (v === 0) boo(p, pickOne(SAD_WORDS), `${c.label} scratched`);
+  else if ((c.id === 'three' || c.id === 'four') && v < 15) boo(p, pickOne(SAD_WORDS), `Only ${v} for ${c.label}`);
+}
+
+const cv = document.getElementById('fx'), cx = cv.getContext('2d');
+let parts = [], running = false, W = 0, H = 0, lastFx = '';
+function sizeFx() { const d = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0); }
+addEventListener('resize', sizeFx); sizeFx();
+function runFx() {
+  if (running) return; running = true;
+  let last = performance.now();
+  const step = t => {
+    const k = Math.min(3, (t - last) / 16.7); last = t;
+    cx.clearRect(0, 0, W, H);
+    parts = parts.filter(q => {
+      q.vx *= Math.pow(q.drag, k); q.vy = q.vy * Math.pow(q.drag, k) + q.g * k;
+      q.x += q.vx * k; q.y += q.vy * k; q.rot += q.vr * k; q.life -= 16.7 * k;
+      if (q.life <= 0 || q.y > H + 100) return false;
+      cx.save();
+      cx.globalAlpha = q.fade ? Math.min(1, q.life / q.max * 1.6) : Math.min(1, q.life / 600);
+      cx.translate(q.x, q.y); cx.rotate(q.rot);
+      if (q.t === 'rect') { cx.scale(1, Math.cos(q.rot * 3)); cx.fillStyle = q.c; cx.fillRect(-q.s / 2, -q.s / 4, q.s, q.s / 2); }
+      else if (q.t === 'drop') { cx.strokeStyle = q.c; cx.lineWidth = 2.5; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(0, -q.s); cx.stroke(); }
+      else if (q.t === 'dot') { cx.fillStyle = q.c; cx.beginPath(); cx.arc(0, 0, q.s, 0, 7); cx.fill(); }
+      else { cx.font = `${q.s}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(q.e, 0, 0); }
+      cx.restore();
+      return true;
+    });
+    if (parts.length) requestAnimationFrame(step); else { running = false; cx.clearRect(0, 0, W, H); }
+  };
+  requestAnimationFrame(step);
+}
+const add = q => parts.push(Object.assign({ rot: 0, vr: 0, drag: .99, g: .3, max: q.life }, q));
+const FX = {
+  confetti(colors) {
+    const sp = Math.sqrt(H * .62);
+    for (const side of [0, 1]) for (let i = 0; i < 70; i++) {
+      const a = side ? -2.1 + rnd(-.3, .3) : -1.05 + rnd(-.3, .3), v = rnd(.55, 1.08) * sp;
+      add({ t: 'rect', x: side ? W + 10 : -10, y: H * .85, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: .32, drag: .982, vr: rnd(-.25, .25), s: rnd(8, 13), c: pickOne(colors), life: 4800 });
+    }
+    runFx();
+  },
+  rain(colors, emoji) {
+    for (let i = 0; i < 28; i++) add({ t: 'emoji', e: pickOne(emoji), x: rnd(0, W), y: -rnd(40, H * .7), vx: rnd(-.5, .5), vy: rnd(2, 4.5), g: .05, drag: .994, vr: rnd(-.04, .04), s: rnd(32, 60), life: 6500 });
+    runFx();
+  },
+  fireworks(colors) {
+    for (let b = 0; b < 5; b++) setTimeout(() => {
+      const x = rnd(.18, .82) * W, y = rnd(.14, .45) * H, c = pickOne(colors), n = 60;
+      for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, v = rnd(2, 6); add({ t: 'dot', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: .06, drag: .955, s: rnd(2, 3.4), c: i % 5 ? c : css('--gold'), life: rnd(1100, 1700), fade: true }); }
+      runFx();
+    }, b * 260);
+  },
+  flyby(colors, emoji) {
+    const el = document.createElement('div');
+    el.className = 'fly'; el.textContent = pickOne(emoji || ['👍', '🙌', '🔥', '😎', '🤘', '💪']);
+    document.body.append(el); el.addEventListener('animationend', () => el.remove());
+  },
+};
+function shout(title, sub, p, small) {
+  const el = document.createElement('div');
+  el.className = 'shout' + (small ? ' small' : ''); el.style.cssText = pv(p);
+  el.innerHTML = `<b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}`;
+  document.body.append(el); setTimeout(() => el.remove(), 2300);
+}
+function party(tier, p, title, sub, emoji) {
+  shout(title, sub, p, tier === 1);
+  if (tier === 1) sfx.chime();
+  else if (tier === 2) { sfx.chime(); sfx.cheer(2); }
+  else { sfx.fanfare(); sfx.cheer(3.2, true); }
+  if (calm) return;
+  const colors = [css(`--c-${p.color}`), css('--gold'), ...COLORS.map(c => css(`--c-${c[0]}`)).filter((_, i) => i % 3 === 0)];
+  if (tier === 1) return FX.flyby(colors);
+  if (tier === 3) { FX.confetti(colors); FX.fireworks(colors); FX.rain(colors, emoji || ['🎉', '🎲', '⭐']); return; }
+  const names = Object.keys(FX).filter(n => n !== lastFx);
+  lastFx = pickOne(names);
+  FX[lastFx](colors, lastFx === 'rain' ? (emoji || ['🎲', '⭐', '🎉', '✨']) : undefined);
+}
+
+/* ---------- last-turn hype ---------- */
+let hypeTimer = null, hypeGlow = null;
+function hypeCheck() {
+  if (!state.joined[1] || finished()) return null;
+  const P = state.players, i = state.turn, p = P[i];
+  const open = CATS.filter(c => p.scores[c.id] == null);
+  if (open.length !== 1) return null;
+  const c = open[0], T = P.map(totals), me_ = T[i], best = T[1 - i].grand;
+  if (me_.grand >= best) return null;
+  const vals = c.type === 'face' ? [1, 2, 3, 4, 5].map(k => k * c.face) : c.type === 'sum' ? Array.from({ length: 26 }, (_, k) => k + 5) : [c.val];
+  const gain = v => v + (c.type === 'face' && !me_.bonus && me_.up + v >= 63 ? 35 : 0);
+  const need = vals.find(v => me_.grand + gain(v) > best);
+  return need == null ? null : { i, c, need };
+}
+function hypeNeed({ c, need }) {
+  if (c.type === 'fixed') return `Score the ${c.label} to take the lead`;
+  if (c.type === 'face') { const k = need / c.face; return `${k === 5 ? 'All five' : k + '+'} ${c.label.toLowerCase()} takes the lead`; }
+  return `${need}+ in ${c.label} takes the lead`;
+}
+function startHype(h) {
+  const p = state.players[h.i];
+  shout(h.i === me.seat ? hypePhrase : `${p.name}: last turn!`, hypeNeed(h), p);
+  sfx.drumroll();
+  hypeGlow = document.createElement('div'); hypeGlow.className = 'hypeglow'; hypeGlow.style.cssText = pv(p); document.body.append(hypeGlow);
+  if (calm) return;
+  hypeTimer = setInterval(() => { add({ t: 'emoji', e: Math.random() < .8 ? '🤞' : pickOne(['🍀', '✨', '🙏']), x: rnd(0, W), y: -50, vx: rnd(-.4, .4), vy: rnd(2.5, 4), g: .03, drag: .995, vr: rnd(-.03, .03), s: rnd(30, 52), life: 7000 }); runFx(); }, 200);
+}
+function stopHype() { clearInterval(hypeTimer); hypeTimer = null; if (hypeGlow) { hypeGlow.remove(); hypeGlow = null; } }
+
+/* ---------- commiserations ---------- */
+const SAD_WORDS = ['Oof.', 'Ouch.', 'Meh.', 'Womp womp.', 'Oh dear.', 'Bad luck.'];
+let lastBoo = '';
+const SAD = {
+  cloud(pi) {
+    const head = document.querySelectorAll('.head')[pi];
+    const r = head ? head.getBoundingClientRect() : { left: W / 2 - 50, width: 100, top: 80 };
+    const x = r.left + r.width / 2, y = r.top + 20;
+    const el = document.createElement('div');
+    el.className = 'cloud'; el.textContent = '🌧️'; el.style.left = x + 'px'; el.style.top = y + 'px';
+    document.body.append(el); el.addEventListener('animationend', () => el.remove());
+    const col = css('--c-blue'), t0 = performance.now();
+    setTimeout(() => { const iv = setInterval(() => { if (performance.now() - t0 > 2700) return clearInterval(iv); for (let i = 0; i < 3; i++) add({ t: 'drop', x: x + rnd(-30, 30), y: y + 30, vx: 0, vy: rnd(5, 8), g: .25, drag: 1, s: rnd(10, 18), c: col, life: 1800 }); runFx(); }, 45); }, 450);
+  },
+  balloon() { const el = document.createElement('div'); el.className = 'balloon'; el.innerHTML = '<span>🎈</span>'; document.body.append(el); el.firstChild.addEventListener('animationend', () => el.remove()); },
+  drizzle() { for (let i = 0; i < 14; i++) add({ t: 'emoji', e: pickOne(['😩', '🫠', '🥲', '😑', '😭']), x: rnd(.08, .92) * W, y: -rnd(40, 320), vx: 0, vy: rnd(1, 2), g: .02, drag: .995, vr: rnd(-.02, .02), s: rnd(36, 58), life: 6000 }); runFx(); },
+};
+function boo(p, title, sub, big) {
+  const el = document.createElement('div');
+  el.className = 'shout small sad'; el.style.cssText = pv(p);
+  el.innerHTML = `<b>${[...title].map((ch, i) => `<i style="--i:${i}">${ch === ' ' ? '&nbsp;' : esc(ch)}</i>`).join('')}</b>${sub ? `<span>${esc(sub)}</span>` : ''}`;
+  document.body.append(el); setTimeout(() => el.remove(), 2700);
+  if (big || title.startsWith('So close')) sfx.trombone(); else (Math.random() < .6 ? sfx.raspberry : sfx.trombone)();
+  if (calm) return;
+  const pi = state.players.indexOf(p);
+  if (big) { SAD.cloud(pi); SAD.drizzle(); return; }
+  lastBoo = pickOne(Object.keys(SAD).filter(n => n !== lastBoo));
+  SAD[lastBoo](pi);
+}
+
+/* ---------- sound (synthesised, no audio files) ---------- */
+const SOUND_KEY = 'fivedice-duo-sound';
+let soundOn = true; try { soundOn = localStorage.getItem(SOUND_KEY) !== 'off'; } catch (e) {}
+let ac = null, master = null, noiseBuf = null;
+function audio() {
+  if (!soundOn) return null;
+  try {
+    if (!ac) {
+      const A = window.AudioContext || window.webkitAudioContext; if (!A) return null;
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+      ac = new A(); master = ac.createGain(); master.gain.value = .7; master.connect(ac.destination);
+      noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ac.state !== 'running') ac.resume().catch(() => {});
+    return ac;
+  } catch (e) { return null; }
+}
+// iOS can leave the audio 'interrupted'; on the next tap, start a fresh one so the sound still plays.
+function resetAudio() { if (!ac) return; try { ac.close(); } catch (e) {} ac = null; }
+document.addEventListener('pointerdown', () => {
+  if (!ac) return;
+  if (ac.state === 'suspended') ac.resume().catch(resetAudio); else if (ac.state !== 'running') resetAudio();
+}, true);
+function env(g, t, peak, a, hold, rel) { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.setValueAtTime(peak, t + a + hold); g.gain.exponentialRampToValueAtTime(.0001, t + a + hold + rel); }
+function tone(type, freq, t, dur, peak, dest) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t); env(g, t, peak, .01, dur * .3, dur * .7); o.connect(g); g.connect(dest || master); o.start(t); o.stop(t + dur + .05); }
+function noise(t, dur) { const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(t); s.stop(t + dur + .1); return s; }
+const filt = (type, f, q = 1) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+const sfx = {
+  chime() { if (!audio()) return; const t = ac.currentTime; [1046.5, 1318.5, 1568, 2093].forEach((f, i) => tone('triangle', f, t + i * .07, .35, .18)); },
+  fanfare() { if (!audio()) return; const t = ac.currentTime, lp = filt('lowpass', 2200); lp.connect(master); [[392, 0, .14], [523.3, .15, .14], [659.3, .3, .14], [784, .45, .75]].forEach(([f, s, d]) => [1, 1.006].forEach(k => tone('sawtooth', f * k, t + s, d, .09, lp))); },
+  cheer(dur = 2, big = false) {
+    if (!audio()) return; const t = ac.currentTime;
+    const bp = filt('bandpass', 1100, .6), g = ac.createGain();
+    env(g, t, big ? .5 : .32, .3, dur - .9, .6); noise(t, dur).connect(bp); bp.connect(g); g.connect(master);
+    const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 4; lg.gain.value = 350; lfo.connect(lg); lg.connect(bp.frequency); lfo.start(t); lfo.stop(t + dur);
+    const lp = filt('lowpass', 1800); lp.connect(master);
+    for (let i = 0; i < (big ? 9 : 5); i++) { const s = t + rnd(0, dur * .5), d = rnd(.5, .9), f = rnd(330, 620), o = ac.createOscillator(), og = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, s); o.frequency.exponentialRampToValueAtTime(f * 1.7, s + d * .45); o.frequency.exponentialRampToValueAtTime(f * 1.4, s + d); env(og, s, .05, .08, d * .4, d * .5); o.connect(og); og.connect(lp); o.start(s); o.stop(s + d + .1); }
+    const cb = filt('bandpass', 1800, .9); cb.connect(master);
+    for (let i = 0; i < (big ? 60 : 30); i++) { const s = t + rnd(.05, dur - .3), cg = ac.createGain(); env(cg, s, rnd(.15, .35), .002, 0, .06); noise(s, .08).connect(cg); cg.connect(cb); }
+  },
+  rattle() { if (!audio()) return; const t = ac.currentTime, bp = filt('bandpass', 2600, 1.5); bp.connect(master); for (let i = 0; i < 9; i++) { const s = t + i * .06 + rnd(0, .03), g = ac.createGain(); env(g, s, rnd(.2, .45), .001, 0, .035); noise(s, .05).connect(g); g.connect(bp); } },
+  drumroll() { if (!audio()) return; const t = ac.currentTime, bp = filt('bandpass', 1500, .7); bp.connect(master); for (let i = 0; i < 44; i++) { const s = t + i * .038, g = ac.createGain(); env(g, s, .04 + .3 * (i / 44), .002, 0, .05); noise(s, .07).connect(g); g.connect(bp); } const end = t + 44 * .038, cg = ac.createGain(), hp = filt('highpass', 4000); env(cg, end, .35, .005, .05, .9); noise(end, 1).connect(hp); hp.connect(cg); cg.connect(master); },
+  raspberry() {
+    if (!audio()) return; const t = ac.currentTime, d = .95;
+    const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t); o.frequency.linearRampToValueAtTime(112, t + .3); o.frequency.exponentialRampToValueAtTime(62, t + d);
+    const lp = filt('lowpass', 900, 4), amp = ac.createGain(); amp.gain.value = .5;
+    const fl = ac.createOscillator(), fg = ac.createGain(); fl.type = 'square'; fl.frequency.setValueAtTime(27, t); fl.frequency.linearRampToValueAtTime(17, t + d); fg.gain.value = .5; fl.connect(fg); fg.connect(amp.gain);
+    const nb = filt('bandpass', 600, 1.2), ng = ac.createGain(); ng.gain.value = .35; noise(t, d).connect(nb); nb.connect(ng); ng.connect(amp);
+    const out = ac.createGain(); env(out, t, .6, .04, d - .3, .25);
+    o.connect(lp); lp.connect(amp); amp.connect(out); out.connect(master); o.start(t); fl.start(t); o.stop(t + d + .05); fl.stop(t + d + .05);
+  },
+  trombone() {
+    if (!audio()) return; const t = ac.currentTime;
+    [[293.7, 0, .42], [277.2, .45, .42], [261.6, .9, .42], [246.9, 1.35, 1.3]].forEach(([f, s, d], i) => {
+      const st = t + s, o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, st);
+      if (i === 3) { const v = ac.createOscillator(), vg = ac.createGain(); v.frequency.value = 5.5; vg.gain.setValueAtTime(0, st); vg.gain.linearRampToValueAtTime(7, st + .4); v.connect(vg); vg.connect(o.frequency); v.start(st); v.stop(st + d + .1); o.frequency.linearRampToValueAtTime(f * .96, st + d); }
+      const lp = filt('lowpass', 350, 6); lp.frequency.setValueAtTime(350, st); lp.frequency.exponentialRampToValueAtTime(1500, st + .15); lp.frequency.exponentialRampToValueAtTime(600, st + d);
+      const g = ac.createGain(); env(g, st, .22, .03, d * .6, d * .35); o.connect(lp); lp.connect(g); g.connect(master); o.start(st); o.stop(st + d + .1);
+    });
+  },
+};
+function setSound(on) { soundOn = on; try { localStorage.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch (e) {} if (on) sfx.chime(); }
+document.addEventListener('pointerdown', () => audio(), { once: true });
+
+/* ---------- light / dark ---------- */
+const THEME_KEY = 'fivedice-duo-theme';
+let theme = 'auto'; try { theme = localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) {}
+function setTheme(t) { theme = t; try { localStorage.setItem(THEME_KEY, t); } catch (e) {} if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t); }
+
+/* ---------- screen, focus and connection ---------- */
+let lock = null;
+async function wake() { try { if (!lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } } catch (e) {} }
+document.addEventListener('pointerdown', wake, { once: true });
+// Close the connection when the app goes into the background, so the service knows to send a notification instead.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { disconnect(); paintStatus(); return; }
+  resetAudio(); wake(); navigator.clearAppBadge?.().catch(() => {});
+  refresh().then(connect); syncPush();
+});
+addEventListener('pagehide', disconnect);
+
+
+async function start() {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; syncPush(); }).catch(() => {});
+  navigator.clearAppBadge?.().catch(() => {});
+  render();
+  if (!me) return;
+  try { const d = await api(`/api/games/${me.code}`); ver = d.v; state = d.state; render(); connect(); syncPush(); showRolloff(); if (finished() && !seen(`${me.code}-${state.game}`)) { seen(`${me.code}-${state.game}`, true); showResults(); } }
+  catch (e) { if (e.status === 404) { toast('That game has gone.'); leave(); } else { toast(e.message); setTimeout(start, 4000); } }
+}
+start();
+</script>

@@ -1,0 +1,21 @@
+name = "fivedice-remote"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+[[durable_objects.bindings]]
+name = "GAMES"
+class_name = "Game"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Game"]
+
+[vars]
+# Pages that may talk to this service.
+ALLOWED_ORIGINS = "https://jonblyth.github.io,http://localhost:8000"
+# Where notifications open, and the contact URL sent to Apple/Google push services.
+APP_URL = "https://jonblyth.github.io/fivedice-remote/"
+
+# The private notification key is a secret, not a var:
+#   npx wrangler secret put VAPID_PRIVATE_JWK
+# For local `wrangler dev` it's read from .dev.vars (git-ignored).
