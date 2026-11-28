@@ -99,7 +99,7 @@ export class Game extends DurableObject {
       await this.save(body.state, game.v + 1);
       const n = body.notify;
       if (n && Number.isInteger(n.seat) && n.seat !== seat && !this.present(n.seat)) {
-        this.ctx.waitUntil(this.notify(meta, n.seat, { title: String(n.title || '').slice(0, 80), body: String(n.body || '').slice(0, 200), tag: 'turn-' + code, url: this.env.APP_URL }));
+        this.ctx.waitUntil(this.notify(meta, n.seat, { title: String(n.title || '').slice(0, 80), body: String(n.body || '').slice(0, 200), tag: 'turn-' + code, url: this.env.APP_URL + '?g=' + code }));
       }
       return json({ code, seat, token: meta.tokens[seat], v: game.v + 1, state: body.state });
     }
@@ -112,7 +112,7 @@ export class Game extends DurableObject {
       await this.save(body.state, game.v + 1);
       const n = body.notify;
       if (n && Number.isInteger(n.seat) && n.seat !== seat && !this.present(n.seat)) {
-        this.ctx.waitUntil(this.notify(meta, n.seat, { title: String(n.title || '').slice(0, 80), body: String(n.body || '').slice(0, 200), tag: 'turn-' + code, url: this.env.APP_URL }));
+        this.ctx.waitUntil(this.notify(meta, n.seat, { title: String(n.title || '').slice(0, 80), body: String(n.body || '').slice(0, 200), tag: 'turn-' + code, url: this.env.APP_URL + '?g=' + code }));
       }
       return json({ v: game.v + 1 });
     }

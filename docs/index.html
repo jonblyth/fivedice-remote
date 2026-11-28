@@ -183,6 +183,28 @@ input[type=text] { font: 500 1.1rem var(--body); color: var(--fg); background: v
 input.codein { font: 700 1.6rem var(--display); letter-spacing: .2em; text-transform: uppercase; text-align: center; }
 .err { color: var(--c-red); font-weight: 600; font-size: .88rem; }
 
+/* ---------- your games ---------- */
+.lh { margin: 6px 4px -4px; font: 700 1.05rem var(--display); color: var(--muted); }
+.glist { display: grid; gap: 8px; }
+.glist:empty { display: none; }
+.gitem { display: flex; align-items: stretch; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.gitem.mine { border-color: var(--pc); box-shadow: inset 0 0 0 1px var(--pc); }
+.gopen { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; background: none; text-align: left; min-height: 66px; }
+.gav { width: 42px; height: 42px; flex: none; border-radius: 12px; background: var(--pc); color: var(--pi); display: grid; place-items: center; font: 700 1.25rem var(--display); }
+.gav.none { background: var(--line); color: var(--muted); }
+.gtext { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.gtext b { font: 700 1.1rem var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gtext small { color: var(--muted); font-weight: 600; font-size: .82rem; }
+.gitem.mine .gtext small { color: var(--pc); font-weight: 700; }
+.gscore { font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .95rem; }
+.gscore b { color: var(--fg); }
+.grm { border: 0; border-left: 1px solid var(--line); background: none; color: var(--muted); padding: 0 12px; font-size: 1.2rem; min-width: 46px; flex: none; }
+.grm.sure { color: var(--c-red); font-size: .78rem; font-weight: 700; }
+.iconbtn.back { position: relative; font-size: 1.7rem; line-height: 1; padding-bottom: 3px; }
+.back .wait { position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px; border-radius: 10px; background: var(--c-red); color: #fff; font: 700 .72rem/19px var(--body); padding: 0 5px; }
+.back .wait:empty { display: none; }
+.app.ingame .brand svg { display: none; }
+
 /* ---------- sheets ---------- */
 .scrim { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: center; justify-content: center; z-index: 20; padding: max(16px, env(safe-area-inset-top, 0px)) 14px max(16px, env(safe-area-inset-bottom, 0px)); }
 .panel { background: var(--surface); width: min(520px, 100%); border-radius: 24px; padding: 20px; display: grid; gap: 14px; max-height: 100%; overflow-y: auto; }
@@ -304,6 +326,7 @@ input.codein { font: 700 1.6rem var(--display); letter-spacing: .2em; text-trans
 <body>
 <div class="app" id="app">
   <header class="top">
+    <button class="iconbtn back" id="back" aria-label="All games" hidden>‹<span class="wait" id="waitn"></span></button>
     <div class="brand">
       <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="10" fill="var(--c-red)"/><g fill="var(--c-red-ink)"><circle cx="12" cy="12" r="3.4"/><circle cx="28" cy="12" r="3.4"/><circle cx="20" cy="20" r="3.4"/><circle cx="12" cy="28" r="3.4"/><circle cx="28" cy="28" r="3.4"/></g></svg>
       <h1>Henry Fivedice<span class="duo">Duo</span></h1>
@@ -419,8 +442,19 @@ function makeRolloff() {
 
 let state = null, ver = 0, me = null, selected = null, lastCell = null, bounceCrown = -1;
 const liveSeen = new Set(); // roll ids this phone saw happen
-try { me = JSON.parse(localStorage.getItem(ME_KEY)); } catch (e) {}
-const saveMe = () => { try { me ? localStorage.setItem(ME_KEY, JSON.stringify(me)) : localStorage.removeItem(ME_KEY); } catch (e) {} };
+// Every game this phone is in: [{ code, seat, token }]. `me` is the one that's open.
+const GAMES_KEY = 'fivedice-duo-games';
+let games = []; try { games = JSON.parse(localStorage.getItem(GAMES_KEY)) || []; } catch (e) {}
+// The game from the single-game version joins the list. The last opened game also stays under that old key,
+// so going back to the single-game version picks it up.
+try { const old = JSON.parse(localStorage.getItem(ME_KEY)); if (old && old.code && !games.some(g => g.code === old.code)) games.unshift(old); } catch (e) {}
+const saveGames = () => { try { localStorage.setItem(GAMES_KEY, JSON.stringify(games)); } catch (e) {} };
+saveGames();
+const saveMe = () => {
+  if (!me) return;
+  if (!games.some(g => g.code === me.code)) { games.unshift({ code: me.code, seat: me.seat, token: me.token }); saveGames(); }
+  try { localStorage.setItem(ME_KEY, JSON.stringify(me)); } catch (e) {}
+};
 const seen = (k, set) => { try { if (set) localStorage.setItem('fivedice-duo-seen-' + k, '1'); return localStorage.getItem('fivedice-duo-seen-' + k) === '1'; } catch (e) { return false; } };
 
 /* ---------- talking to the service ---------- */
@@ -436,19 +470,20 @@ async function api(path, body) {
 // Change the shared game: apply it here straight away, then send it. If the other phone got there first, take theirs.
 let queue = Promise.resolve(), pending = 0, held = null;
 function commit(mutate, notify) {
-  const prev = state, next = structuredClone(state);
+  const g = me, prev = state, next = structuredClone(state);
   mutate(next);
   const note = notify ? notify(next) : null;
   apply(next, null, prev);
   pending++;
   queue = queue.then(async () => {
-    try { const r = await api(`/api/games/${me.code}/update`, { token: me.token, v: ver, state: next, notify: note }); ver = r.v; }
+    try { const r = await api(`/api/games/${g.code}/update`, { token: g.token, v: ver, state: next, notify: note }); if (me === g) ver = r.v; }
     catch (e) {
+      if (me !== g) return;
       if (e.status === 409 && e.data && e.data.state) { held = null; apply(e.data.state, e.data.v, state); toast(`${other()?.name || 'The other phone'} got there first, so the game has been updated.`); }
       else if (e.status === 403 || e.status === 404) { toast('This game isn’t available any more.'); }
       else { toast(e.message); refresh(); }
     } finally {
-      if (--pending === 0 && held && held.v > ver) { const h = held; held = null; apply(h.state, h.v, state); }
+      if (--pending === 0 && held && me === g && held.v > ver) { const h = held; held = null; apply(h.state, h.v, state); }
     }
   });
 }
@@ -460,8 +495,9 @@ function incoming(d) {
 }
 async function refresh() {
   if (!me) return;
-  try { const d = await api(`/api/games/${me.code}`); if (d.v > ver && !pending) apply(d.state, d.v, state); gotReact(d.react); }
-  catch (e) { if (e.status === 404) { toast('That game has gone.'); leave(); } }
+  const g = me;
+  try { const d = await api(`/api/games/${g.code}`); if (me !== g) return; if (d.v > ver && !pending) apply(d.state, d.v, state); gotReact(d.react); }
+  catch (e) { if (me === g && e.status === 404) { toast('That game has gone.'); removeGame(g.code); } }
 }
 
 let ws = null, pingTimer = null, retryTimer = null, live = false;
@@ -471,7 +507,7 @@ function connect() {
   const s = new WebSocket(API.replace(/^http/, 'ws') + `/api/games/${me.code}/ws?token=${me.token}`);
   ws = s;
   s.onopen = () => { live = true; paintStatus(); };
-  s.onmessage = e => { if (e.data === 'pong') return; try { incoming(JSON.parse(e.data)); } catch (err) {} };
+  s.onmessage = e => { if (ws !== s || e.data === 'pong') return; try { incoming(JSON.parse(e.data)); } catch (err) {} };
   s.onclose = () => { if (ws !== s) return; ws = null; live = false; paintStatus(); clearInterval(pingTimer); if (!document.hidden) retryTimer = setTimeout(connect, 2500); };
   pingTimer = setInterval(() => { if (s.readyState === 1) s.send('ping'); }, 20000);
 }
@@ -486,6 +522,7 @@ function apply(next, v, prev) {
   if (state) prevHeld = [...state.roll.held];
   state = next;
   if (v != null) ver = v;
+  if (me) summaries[me.code] = { state: next, t: Date.now() };
   if (prev && next.roll.id !== prev.roll.id) selected = null;
   if (prev && next.turn !== prev.turn) selected = null;
   render();
@@ -641,7 +678,7 @@ function sendReact(kind) {
 const REACT_KEY = 'fivedice-duo-react';
 function gotReact(r) {
   if (!r || !me || r.from === me.seat || !REACTS[r.kind]) return;
-  try { if (localStorage.getItem(REACT_KEY) === r.id) return; localStorage.setItem(REACT_KEY, r.id); } catch (e) {}
+  try { const k = REACT_KEY + '-' + me.code; if (localStorage.getItem(k) === r.id) return; localStorage.setItem(k, r.id); } catch (e) {}
   if (Date.now() - r.t > 12 * 3600e3) return; // too old to be funny
   // wait for a replay or a flying score to finish first
   const go = () => document.getElementById('rp-dice') || document.querySelector('.bignum') ? setTimeout(go, 600) : showReact(r);
@@ -664,7 +701,8 @@ let hypeKey = '', hypePhrase = '', wbShown = null;
 function render() {
   const app = document.getElementById('app'), board = document.getElementById('board'), tray = document.getElementById('tray'), lobby = document.getElementById('lobby');
   const inGame = !!(me && state);
-  app.classList.toggle('lobbying', !inGame);
+  app.classList.toggle('lobbying', !inGame); app.classList.toggle('ingame', inGame);
+  document.getElementById('back').hidden = !inGame; paintBack();
   board.hidden = tray.hidden = !inGame; lobby.hidden = inGame;
   paintStatus();
   if (!inGame) { stopHype(); hypeKey = ''; return renderLobby(); }
@@ -825,8 +863,10 @@ function renderLobby() {
   if (me && !state) { lobby.innerHTML = '<p class="note" style="padding:40px 0">Loading your game…</p>'; return; }
   const install = isIOS() && !standalone()
     ? `<div class="card" style="${pv({ color: 'yellow' })}"><h2>First, add it to your Home Screen</h2><p>Notifications only work from the Home Screen app. In Safari, tap the Share button, then <b>Add to Home Screen</b>, and open Henry Fivedice Duo from there.</p></div>` : '';
-  lobby.innerHTML = `<div class="hello"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="10" fill="var(--c-red)"/><g fill="var(--c-red-ink)"><circle cx="12" cy="12" r="3.4"/><circle cx="28" cy="12" r="3.4"/><circle cx="20" cy="20" r="3.4"/><circle cx="12" cy="28" r="3.4"/><circle cx="28" cy="28" r="3.4"/></g></svg><h2>Play from anywhere</h2><p>Two phones, one game, real dice rolls.</p></div>
+  lobby.innerHTML = `${games.length ? '' : `<div class="hello"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="10" fill="var(--c-red)"/><g fill="var(--c-red-ink)"><circle cx="12" cy="12" r="3.4"/><circle cx="28" cy="12" r="3.4"/><circle cx="20" cy="20" r="3.4"/><circle cx="12" cy="28" r="3.4"/><circle cx="28" cy="28" r="3.4"/></g></svg><h2>Play from anywhere</h2><p>Two phones, one game, real dice rolls.</p></div>`}
     ${install}
+    <div class="glist" id="gamelist"></div>
+    ${games.length ? '<h2 class="lh">Play someone new</h2>' : ''}
     ${f.err ? `<p class="err">${esc(f.err)}</p>` : ''}
     <section class="card" style="${pv({ color: f.joinColor })}"><h2>Join a game</h2><p>Type the code your opponent sent you.</p>
       <input type="text" class="codein" id="jcode" value="${esc(f.code)}" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Game code">
@@ -843,6 +883,7 @@ function renderLobby() {
   lobby.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { grab(); f.bestOf = +b.dataset.b; renderLobby(); });
   document.getElementById('create').onclick = e => { grab(); createGame(e.target); };
   document.getElementById('join').onclick = e => { grab(); joinGame(e.target); };
+  paintList();
 }
 const remember = (name, color) => { try { localStorage.setItem('fivedice-duo-profile', JSON.stringify({ name, color })); } catch (e) {} };
 
@@ -891,7 +932,86 @@ function share() {
   else navigator.clipboard?.writeText(`${text} ${url}`).then(() => toast('Invite copied'), () => toast(`Code: ${me.code}`));
 }
 
-function leave() { disconnect(); stopHype(); me = null; saveMe(); state = null; ver = 0; closeSheet(); render(); }
+/* ---------- your games ---------- */
+const summaries = {}; // code → { state, t, err }, for the games list
+let sumBusy = false, confirmRm = null, confirmTimer = null;
+async function loadSummaries() {
+  if (sumBusy || !games.length || document.hidden) return;
+  sumBusy = true;
+  await Promise.all(games.filter(g => !me || g.code !== me.code).map(async g => {
+    try { const d = await api(`/api/games/${g.code}`); summaries[g.code] = { state: d.state, t: Date.now() }; }
+    catch (e) { summaries[g.code] = { ...summaries[g.code], err: e.status === 404 ? 'gone' : 'offline' }; }
+  }));
+  sumBusy = false;
+  paintList(); paintBack();
+}
+setInterval(loadSummaries, 20000);
+function gameInfo(g) {
+  const d = summaries[g.code];
+  if (!d || !d.state) return { g, order: 3, err: d && d.err };
+  const s = d.state, P = s.players, i = g.seat, o = 1 - i, T = P.map(totals), joined = s.joined[1], bo = s.match.bestOf;
+  let line, order = 1, mine = false;
+  if (!joined) { line = `Waiting for them to join · code ${g.code}`; order = 2; }
+  else if (finishedS(s)) { const a = T[i].grand, b = T[o].grand; line = a === b ? 'Game over · a tie' : a > b ? 'Game over · you won' : `Game over · ${P[o].name} won`; order = 2; }
+  else if (s.turn === i) { line = 'Your turn!'; order = 0; mine = true; }
+  else line = `${P[o].name}’s turn`;
+  if (joined && bo > 1) { const w = s.match.wins || {}; line += ` · best of ${bo}, ${w[P[i].name] || 0}–${w[P[o].name] || 0}`; }
+  return { g, s, you: P[i], opp: joined ? P[o] : null, T, line, order, mine };
+}
+const waitingFor = () => games.filter(g => (!me || g.code !== me.code) && gameInfo(g).mine).length;
+function paintBack() { const el = document.getElementById('waitn'); if (el) el.textContent = me ? (waitingFor() || '') : ''; }
+function paintList() {
+  const el = document.getElementById('gamelist'); if (!el || me) return;
+  if (!games.length) { el.innerHTML = ''; return; }
+  const items = games.map(gameInfo).sort((a, b) => a.order - b.order);
+  el.innerHTML = '<h2 class="lh">Your games</h2>' + items.map(x => {
+    const code = x.g.code, rm = `<button class="grm ${confirmRm === code ? 'sure' : ''}" data-rm="${code}" aria-label="Remove this game">${confirmRm === code ? 'Remove?' : '×'}</button>`;
+    if (!x.s) return `<div class="gitem"><button class="gopen" data-open="${code}"><span class="gav none">?</span><span class="gtext"><b>Game ${code}</b><small>${x.err === 'gone' ? 'This game has gone' : x.err ? 'Can’t reach it right now' : 'Loading…'}</small></span></button>${rm}</div>`;
+    const me_ = x.g.seat, them = 1 - me_;
+    return `<div class="gitem ${x.mine ? 'mine' : ''}" style="${pv(x.you)}"><button class="gopen" data-open="${code}">
+      <span class="gav ${x.opp ? '' : 'none'}" ${x.opp ? `style="${pv(x.opp)}"` : ''}>${x.opp ? esc((x.opp.name.trim()[0] || '?').toUpperCase()) : '?'}</span>
+      <span class="gtext"><b>${x.opp ? 'vs ' + esc(x.opp.name) : 'New game'}</b><small>${esc(x.line)}</small></span>
+      ${x.opp ? `<span class="gscore"><b>${x.T[me_].grand}</b>–${x.T[them].grand}</span>` : ''}</button>${rm}</div>`;
+  }).join('');
+  el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openGame(b.dataset.open));
+  el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
+    clearTimeout(confirmTimer);
+    if (confirmRm !== b.dataset.rm) { confirmRm = b.dataset.rm; confirmTimer = setTimeout(() => { confirmRm = null; paintList(); }, 4000); return paintList(); }
+    confirmRm = null; removeGame(b.dataset.rm);
+  });
+}
+async function openGame(code) {
+  const g = games.find(x => x.code === code); if (!g || (me && me.code === code)) return;
+  if (me) await closeGame(false);
+  me = g; saveMe(); state = null; ver = 0; render();
+  swReg?.getNotifications?.({ tag: 'turn-' + code }).then(ns => ns.forEach(n => n.close())).catch(() => {});
+  try {
+    const d = await api(`/api/games/${code}`); if (me !== g) return;
+    ver = d.v; state = d.state; summaries[code] = { state: d.state, t: Date.now() };
+    render(); connect(); showRolloff();
+    if (!replayOnOpen() && finished() && !seen(`${code}-${state.game}`)) { seen(`${code}-${state.game}`, true); showResults(); }
+    gotReact(d.react);
+  } catch (e) {
+    if (me !== g) return;
+    if (e.status === 404) { toast('That game has gone.'); removeGame(code); } else { toast(e.message); closeGame(); }
+  }
+}
+// Back to the games list. Any move still being sent finishes first, so it lands in the right game.
+async function closeGame(show = true) {
+  await queue.catch(() => {});
+  disconnect(); stopHype(); closeSheet(); clearTimeout(landTimer);
+  document.querySelectorAll('.bignum, .react, .shout, .hypeglow').forEach(el => el.remove());
+  me = null; state = null; ver = 0; held = null; selected = null; landed = null; hypeKey = '';
+  liveSeen.clear();
+  if (show) { render(); loadSummaries(); }
+}
+// Take a game off this phone's list. It stays on the server, so the other player keeps their copy.
+function removeGame(code) {
+  games = games.filter(g => g.code !== code); saveGames(); delete summaries[code];
+  try { const m = JSON.parse(localStorage.getItem(ME_KEY)); if (m && m.code === code) { if (games[0]) localStorage.setItem(ME_KEY, JSON.stringify(games[0])); else localStorage.removeItem(ME_KEY); } } catch (e) {}
+  if (me && me.code === code) closeGame(); else render();
+}
+function leave() { if (me) removeGame(me.code); }
 
 /* ---------- notifications ---------- */
 const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -914,7 +1034,7 @@ async function enablePush() {
   render();
 }
 async function syncPush(create) {
-  if (!me || !pushOK() || Notification.permission !== 'granted') return;
+  if (!games.length || !pushOK() || Notification.permission !== 'granted') return;
   try {
     swReg = swReg || await navigator.serviceWorker.ready;
     let sub = await swReg.pushManager.getSubscription();
@@ -923,8 +1043,9 @@ async function syncPush(create) {
       sub = await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     }
     if (!sub) return;
-    await api(`/api/games/${me.code}/subscribe`, { token: me.token, sub: sub.toJSON() });
-    pushSubscribed = true; render();
+    const json = sub.toJSON();
+    const ok = await Promise.all(games.map(g => api(`/api/games/${g.code}/subscribe`, { token: g.token, sub: json }).then(() => true, () => false)));
+    if (ok.some(Boolean)) { pushSubscribed = true; render(); }
   } catch (e) { if (create) throw e; }
 }
 async function testPush() {
@@ -975,7 +1096,7 @@ function nextGame(newOne, bestOf) {
   commit(s => {
     if (newOne) { const ro = makeRolloff(); freshGame(s, { ...newMatch(bestOf || s.match.bestOf), first: ro.first }); s.rolloff = ro; s.turn = ro.first; }
     else freshGame(s, keepMatch(s.match));
-  }, s => s.turn !== me.seat ? { seat: s.turn, title: 'It’s Your Turn!', body: newOne ? `New match! ${s.players[s.turn].name} won the roll and goes first.` : 'A new game has started and you go first.' } : null);
+  }, s => s.turn !== me.seat ? { seat: s.turn, title: 'It’s Your Turn!', body: newOne ? `New match! ${s.players[s.turn].name} won the roll and goes first.` : `${s.players[me.seat].name} started a new game. You go first.` } : null);
 }
 
 function showRolloff() {
@@ -1032,7 +1153,7 @@ function settings() {
       <div class="seg">${['auto', 'light', 'dark'].map(t => `<button class="opt ${t === theme ? 'sel' : ''}" data-t="${t}">${{ auto: 'Auto', light: '☀︎ Light', dark: '☾ Dark' }[t]}</button>`).join('')}</div>
       <div class="lbl">Sound effects</div>
       <div class="seg"><button class="opt ${soundOn ? 'sel' : ''}" data-snd="1">🔊 On</button><button class="opt ${soundOn ? '' : 'sel'}" data-snd="0">🔇 Off</button></div>
-      ${me ? `<button class="btn" id="st-leave">${confirmLeave ? 'Tap again to leave this game on this phone' : 'Leave this game'}</button>` : ''}
+      ${me ? `<button class="btn" id="st-leave">${confirmLeave ? 'Tap again to remove it from this phone' : 'Remove this game'}</button>` : ''}
       <button class="btn" data-close>Done</button>`, mine || { color: 'red' });
     const grabName = () => { const el = document.getElementById('st-name'); if (el) name = el.value; };
     sheet.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { grabName(); setTheme(b.dataset.t); draw(); });
@@ -1414,18 +1535,28 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { disconnect(); paintStatus(); return; }
   if (ac && ac.state !== 'running') ac.resume().catch(() => {});
   wake(); navigator.clearAppBadge?.().catch(() => {});
-  refresh().then(connect); syncPush();
+  refresh().then(connect); syncPush(); loadSummaries();
 });
+// while the app's away, its icon badge counts the games waiting for you
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  const n = games.filter(g => gameInfo(g).mine).length;
+  (n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.())?.catch?.(() => {});
+});
+document.getElementById('back').onclick = () => closeGame();
+// a notification tapped while the app is open says which game to show; a push refreshes the list
+navigator.serviceWorker?.addEventListener('message', e => { const d = e.data || {}; if (d.open) openGame(d.open); if (d.push) loadSummaries(); });
 addEventListener('pagehide', disconnect);
 
 
 async function start() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; syncPush(); }).catch(() => {});
   navigator.clearAppBadge?.().catch(() => {});
+  // open the game a notification was for; or with just one game, go straight into it; otherwise show the list
+  let want = null; try { want = new URLSearchParams(location.search).get('g'); if (want) history.replaceState(null, '', location.pathname); } catch (e) {}
+  const pick = games.find(g => g.code === want) || (games.length === 1 && !lobbyForm.code ? games[0] : null);
   render();
-  if (!me) return;
-  try { const d = await api(`/api/games/${me.code}`); ver = d.v; state = d.state; render(); connect(); syncPush(); showRolloff(); if (!replayOnOpen() && finished() && !seen(`${me.code}-${state.game}`)) { seen(`${me.code}-${state.game}`, true); showResults(); } gotReact(d.react); }
-  catch (e) { if (e.status === 404) { toast('That game has gone.'); leave(); } else { toast(e.message); setTimeout(start, 4000); } }
+  if (pick) openGame(pick.code); else loadSummaries();
 }
 start();
 </script>
